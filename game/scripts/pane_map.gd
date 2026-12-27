@@ -13,7 +13,7 @@ var moved := 0.0
 var hov := ""
 func open() -> void:
 	chart = ColorRect.new(); chart.set_anchors_preset(PRESET_FULL_RECT); mat = DB.sm("map"); chart.material = mat; chart.mouse_filter = MOUSE_FILTER_IGNORE; add_child(chart)
-	if _h == null: _h = load("res://assets/map_h.png"); _b = load("res://assets/map_b.png")
+	if _h == null: _h = ImageTexture.create_from_image(G.world.k.height_image()); _b = load("res://assets/map_b.png")
 	mat.set_shader_parameter("hgt", _h); mat.set_shader_parameter("bio", _b); mat.set_shader_parameter("seen_t", G.world.seen_tex()); var p: Vector3 = G.player.global_position; off = Vector2(p.x, p.z) / 8192.0 + Vector2(0.5, 0.5)
 	ov = Control.new(); ov.set_anchors_preset(PRESET_FULL_RECT); ov.mouse_filter = MOUSE_FILTER_IGNORE; ov.draw.connect(_ov); ov.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; add_child(ov)
 	var g := UI.Glass.new(18, 0.7); g.position = Vector2(34, 34); add_child(g); var v := UI.v(8, [UI.lbl("Sarabande", 27, UI.BONE, "head")]); g.add_child(v)

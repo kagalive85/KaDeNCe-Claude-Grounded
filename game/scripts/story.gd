@@ -65,6 +65,9 @@ func _done() -> void: cur = ""; gap = 0.35 if not queue.is_empty() else 1.0; G.u
 func _watch() -> void:
 	var p: Vector3 = G.player.global_position; var ws: PackedFloat32Array = G.world.k.weights(p.x, p.z); var b := 0
 	for i in 9: if ws[i] > ws[b]: b = i
+	G.world.reveal(p.x, p.z, 420.0)
+	for m in G.fac.of("mast"):
+		if G.fac.nodes[m].st.x == 1.0 and not G.flags.has("mast:%d" % m): G.flags["mast:%d" % m] = true; var mp: Vector3 = G.fac.nodes[m].root.position; G.world.reveal(mp.x, mp.z, 1300.0)
 	if b != _biome and ws[b] > 0.6:
 		_biome_t += 0.5
 		if _biome_t > 1.5: _biome = b; _biome_t = 0.0; G.audio.biome(b); if not G.flags.has("biome%d" % b): G.flags["biome%d" % b] = true; G.ui.intertitle(DB.BIOMES[b], "Discovered"); G.audio.ui("discover"); on("biome%d" % b); G.seen["b:%d" % b] = true
@@ -163,6 +166,9 @@ func _phase(n: int) -> void:
 	on("phase:%d:after" % n)
 	if n == 3: G.main.marks.open_gates(); G.flags["gates"] = true
 	G.save("auto")
+func at_disc() -> void:
+	if can_choose(): G.ui.open_choice()
+	else: G.ui.warn("The disc is warm. It is waiting for something to be finished." if G.phase < 4 else "Not yet.")
 func can_choose() -> bool: return G.phase >= 4 and G.flags.has("site:fermata") and not G.flags.has("ending_%s" % "all")
 func finish(e: String) -> void:
 	G.flags["ending"] = e; G.flags["ending_" + e] = true; queue = []

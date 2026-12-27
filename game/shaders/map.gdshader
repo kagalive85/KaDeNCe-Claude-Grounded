@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // A chart, not a satellite photo: inked contours over biome washes; unexplored country stays as blank paper with faint contours.
 uniform sampler2D hgt : filter_linear, repeat_disable; uniform sampler2D bio : filter_linear, repeat_disable; uniform sampler2D seen_t : filter_linear, repeat_disable; uniform vec2 off = vec2(0.5); uniform float zoom = 1.0; uniform vec2 asp = vec2(1.0);
-float H(vec2 u){ return texture(hgt, u).r * 1000.0 - 150.0; }
+float H(vec2 u){ return texture(hgt, u).r; }
 void fragment(){
 	vec2 u = (UV - 0.5) * asp / zoom + off; float inb = step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0); u = clamp(u, 0.0, 1.0);
 	float e = max(1.0 / 2048.0, length(dFdx(u))); float h = H(u); vec2 g = vec2(H(u + vec2(e, 0.0)) - H(u - vec2(e, 0.0)), H(u + vec2(0.0, e)) - H(u - vec2(0.0, e))) / (2.0 * e * 8192.0);

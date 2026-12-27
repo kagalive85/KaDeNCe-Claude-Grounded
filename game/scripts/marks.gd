@@ -71,7 +71,7 @@ func _spawn(s: Dictionary) -> void:
 	mi.set_instance_shader_parameter("st", Vector4(0, 1, 1, 0)); mi.set_instance_shader_parameter("paint", Color("c8b89a"))
 	n.position = Vector3(s.x, y + s.dy, s.z); n.rotation.y = s.yaw
 	if s.m == "note": var l := OmniLight3D.new(); l.light_color = Color("50ffd8"); l.omni_range = 7.0; l.light_energy = 1.8; l.position.y = 1.0; n.add_child(l); var tw := mi.create_tween().set_loops(); tw.tween_property(mi, "rotation:y", TAU, 9.0).as_relative()
-	if s.m == "ruin_stele" or s.m == "fermata": pass
+	if s.m == "fermata": n.add_child(_disc())
 func _smoke(n: Node3D) -> void: _steam(n, Color(0.12, 0.11, 0.11, 0.25))
 func _thing(s: Dictionary) -> Area3D:
 	var a := Area3D.new(); a.collision_layer = LAY_THING; a.collision_mask = 0; var cs := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = {"note": Vector3(1.8, 2.0, 1.8), "grave": Vector3(1.4, 2.2, 1.2), "lootcrate": Vector3(1.9, 1.4, 1.4)}.get(s.m, Vector3(0.9, 1.5, 0.9)); cs.shape = b; cs.position.y = b.size.y * 0.5; a.add_child(cs)
@@ -82,6 +82,9 @@ func _thing(s: Dictionary) -> Area3D:
 		"crate": a.set_meta("act", {"verb": "Open", "name": "Sealed Crate", "hold": 0.8, "fn": func(): _open(s, id)})
 		"grave": a.set_meta("act", {"verb": "Read", "name": "Marker %s" % _num(int(id)), "fn": func(): G.story.grave(int(id))})
 	return a
+func _disc() -> Area3D:
+	var a := Area3D.new(); a.collision_layer = LAY_THING; a.collision_mask = 0; var cs := CollisionShape3D.new(); var b := CylinderShape3D.new(); b.radius = 7.0; b.height = 4.0; cs.shape = b; cs.position.y = 2.0; a.add_child(cs)
+	a.set_meta("act", {"verb": "Stand", "name": "The Fermata", "hold": 1.6, "fn": func(): G.story.at_disc()}); return a
 func _num(n: int) -> String: return "%02d" % n
 func _take(s: Dictionary) -> void: G.flags["took:" + s.key] = true; s["gone"] = true; s.n.queue_free(); s.erase("n")
 func _open(s: Dictionary, id: String) -> void:

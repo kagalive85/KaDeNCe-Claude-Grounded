@@ -41,6 +41,10 @@ func _det() -> void:
 		f.add_child(s)
 	det.add_child(UI.fill(UI.gap()))
 	if id > 0 and not dn and G.tier_open(int(m.tier)):
-		if act: var b := UI.Btn.new("Ship it", 25, func(): G.finish_milestone(); G.audio.ui("ship"); pick = G.active; if G.active != "": tier = int(G.milestone(G.active).tier); _all()); b.off = not G.ready_to_ship(); b.custom_minimum_size.y = 60; det.add_child(b)
+		if act: var b := UI.Btn.new("Ship it", 25, _ship); b.off = not G.ready_to_ship(); b.custom_minimum_size.y = 60; det.add_child(b)
 		else: var b := UI.Btn.new("Take this one on", 22, func(): G.set_active(m.id); G.audio.ui("select")); b.custom_minimum_size.y = 54; det.add_child(b); det.add_child(UI.lbl("Whatever you delivered for the last one comes back to you.", 16, UI.DIM))
 	elif not G.tier_open(int(m.tier)): det.add_child(UI.lbl("Opens with a later phase of the Plumb", 18, UI.DIM))
+func _ship() -> void:
+	G.finish_milestone(); G.audio.ui("ship"); pick = G.active
+	if G.active != "": tier = int(G.milestone(G.active).tier)
+	_all()

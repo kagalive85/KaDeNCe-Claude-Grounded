@@ -19,6 +19,12 @@ func open() -> void:
 	# right: craft
 	var r := UI.v(10); h.add_child(UI.grow(r)); r.add_child(section("Make by hand" + (", twice as fast at the bench" if bench else ""))); var hh := UI.hb(18); r.add_child(UI.fill(hh)); list_v = UI.v(3); hh.add_child(UI.scroll(list_v, Vector2(220, 0))); det = UI.v(12); hh.add_child(UI.grow(det)); _list()
 	G.progress_changed.connect(_list); live.append(_live)
+func _cycle(s: String, opts: Array, v: VBoxContainer) -> void:
+	var all := opts + [""]
+	var n: String = all[(all.find(G.equip[s]) + 1) % all.size()]
+	G.equip[s] = n
+	if s == "weapon": G.player.weapon = n
+	G.audio.ui("click"); UI.clear(v); v.add_child(section("Worn")); _equip(v)
 func _equip(v: VBoxContainer) -> void:
 	var names := {"weapon": "In hand", "head": "Head", "body": "Body", "legs": "Legs", "back": "Back"}
 	for s in names:
@@ -26,7 +32,7 @@ func _equip(v: VBoxContainer) -> void:
 		for e in G.owned: if DB.c.equipment[e].slot == s: opts.append(e)
 		var sl := UI.Slot.new(66, "e_" + id if id != "" else ""); sl.tip = DB.c.equipment[id].name + ". " + DB.c.equipment[id].desc if id != "" else "Nothing here yet. The Workshop makes these."
 		var row := UI.hb(12, [sl, UI.v(2, [UI.lbl(names[s], 16, UI.MUTE), UI.lbl(DB.c.equipment[id].name if id != "" else "Empty", 19, UI.BONE if id != "" else UI.DIM)])]); v.add_child(row)
-		if opts.size() > 0: sl.click.connect(func(_b, _s): var all := opts + [""]; var n: String = all[(all.find(G.equip[s]) + 1) % all.size()]; G.equip[s] = n; if s == "weapon": G.player.weapon = n; G.audio.ui("click"); UI.clear(v); v.add_child(section("Worn")); _equip(v))
+		if opts.size() > 0: sl.click.connect(func(_b, _s): _cycle(s, opts, v))
 	v.add_child(UI.gap(0, 6)); v.add_child(section("Tools")); var f := UI.flow(6); v.add_child(f)
 	for e in G.owned: if DB.c.equipment[e].slot == "tool": var q := UI.Slot.new(56, "e_" + e); q.tip = DB.c.equipment[e].name + ". " + DB.c.equipment[e].desc; f.add_child(q)
 	if f.get_child_count() == 0: v.add_child(UI.lbl("None yet", 17, UI.DIM))

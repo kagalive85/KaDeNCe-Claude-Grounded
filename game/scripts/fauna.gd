@@ -77,7 +77,10 @@ class Beast extends Node3D:
 		if melee and d.size < 2.0: vel += (global_position - from).normalized() * 6.0
 		if sp == "unstrung" and randf() < 0.1: G.event.emit("boss_hit")
 		if nest in fauna.nests: for b in fauna.nests[nest]: if is_instance_valid(b) and not d.has("good"): b.angry = 14.0
-		if hp <= 0.0: gone = 0.001; fauna.died(self); if ab: ab.queue_free(); ab = null; G.audio.at("shatter" if sp in ["glasshound", "rimewalker", "unstrung"] else "fall", mid())
+		if hp <= 0.0:
+			gone = 0.001; fauna.died(self)
+			if ab: ab.queue_free(); ab = null
+			G.audio.at("shatter" if sp in ["glasshound", "rimewalker", "unstrung"] else "fall", mid())
 		elif d.has("good"): mood = "flee"; tm = 5.0; goal = global_position + (global_position - from).normalized() * 30.0
 	func _process(dt: float) -> void:
 		if gone > 0.0:

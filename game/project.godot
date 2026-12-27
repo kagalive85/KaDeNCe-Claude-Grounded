@@ -21,7 +21,6 @@ config/windows_native_icon="res://assets/icon.ico"
 
 [audio]
 
-buses/default_bus_layout="res://audio_bus.tres"
 
 [autoload]
 

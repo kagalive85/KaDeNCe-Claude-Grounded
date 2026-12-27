@@ -291,6 +291,7 @@ func load_state(d: Dictionary) -> void:
 		else:
 			_make(e.id, e.b, e.pos, e.yaw, d.paint.get(str(e.id), ""))
 			if e.node >= 0: used_nodes[int(e.node)] = e.id
+			if nodes.has(e.id) and DB.builds[e.b].kind in ["machine", "miner", "gen", "pump", "well"]: nodes[e.id].tempo = float(sim.info(e.id).get("tempo", 120.0))
 			if e.b in ["floor", "floor2", "floor4", "hub", "plumb"] or DB.builds[e.b].size[0] > 5.0: pass
 	var l := sim.lines()
 	for i in l.size() / 2: _wire_mesh(l[i * 2], l[i * 2 + 1])

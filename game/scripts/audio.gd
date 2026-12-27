@@ -25,13 +25,13 @@ var _hear_t := 0.0
 var _loops := {}              # building id -> player
 var _duck := 1.0
 var _seq := 0
-const SCALE := [0, 2, 3, 5, 7, 9, 10]   # Dorian on D, the scale the pipes know
+const CHORD := {0: [0, 3, 7, 10, 12], 5: [5, 9, 12, 14, 17], 3: [3, 7, 10, 14, 15], -2: [-2, 2, 5, 9, 10]}   # semitones above D, the only notes the pipes agree on
 # sixteen two-bar chords shared by every stem: root offset from D
 const ROOTS := [0, 0, 5, 0, 3, -2, 0, 0, 5, 3, -2, 0, 3, 5, -2, 0]
-const VOICE := {"crucible": ["n_gong", -24, 4], "fabricator": ["n_marimba", 0, 1], "duet": ["n_marimba", 12, 2], "foundry": ["n_gong", -19, 4], "kiln": ["n_pipe", -12, 4], "refinery": ["n_pipe", 0, 4], "decanter": ["n_pipe", 7, 2], "loom": ["n_kalimba", 12, 1], "quartet": ["n_piano", -12, 2], "lithograph": ["n_vibes", 12, 1], "confluence": ["n_vibes", 0, 2], "attune": ["n_glass", 12, 2], "collider": ["n_bass", -24, 4], "choir": ["n_voice", 0, 4], "bore1": ["n_bass", -12, 2], "bore2": ["n_bass", -12, 2], "bore3": ["n_bass", -24, 2], "burner": ["n_bass", 0, 4], "steamer": ["n_bass", -12, 4], "derrick": ["n_bass", -5, 4], "pump": ["n_kalimba", 0, 2]}
+const VOICE := {"crucible": ["n_gong", 0, 4], "fabricator": ["n_marimba", 0, 1], "duet": ["n_marimba", 12, 2], "foundry": ["n_gong", -12, 4], "kiln": ["n_pipe", 0, 4], "refinery": ["n_pipe", 0, 4], "decanter": ["n_pipe", 12, 2], "loom": ["n_kalimba", 0, 1], "quartet": ["n_piano", 0, 2], "lithograph": ["n_vibes", 12, 1], "confluence": ["n_vibes", 0, 2], "attune": ["n_glass", 0, 2], "collider": ["n_bass", 0, 4], "choir": ["n_voice", 0, 4], "bore1": ["n_bass", 0, 2], "bore2": ["n_bass", 0, 2], "bore3": ["n_bass", -12, 2], "burner": ["n_bass", 0, 4], "steamer": ["n_bass", -12, 4], "derrick": ["n_bass", 0, 4], "pump": ["n_kalimba", 0, 2]}
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; _scan("res://assets/audio/sfx", "")
+	process_mode = Node.PROCESS_MODE_ALWAYS; _buses(); _scan("res://assets/audio/sfx", "")
 	for i in 20: var p := AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); pool.append(p)
 	for i in 40: var p := AudioStreamPlayer3D.new(); p.bus = "SFX"; p.max_distance = 220.0; p.unit_size = 9.0; p.attenuation_filter_cutoff_hz = 6500.0; p.attenuation_filter_db = -18.0; p.panning_strength = 0.8; add_child(p); pool3.append(p)
 	vox = AudioStreamPlayer.new(); vox.bus = "Voice"; add_child(vox); cue = AudioStreamPlayer.new(); cue.bus = "Music"; add_child(cue)
@@ -41,6 +41,17 @@ func _ready() -> void:
 	for i in stems.size(): var s = load("res://assets/audio/score/%s.ogg" % stems[i]); s.loop = true; sync_.set_sync_stream(i, s); sync_.set_sync_stream_volume(i, -60.0); vol[stems[i]] = 0.0; want[stems[i]] = 0.0
 	if stems.size() > 0: score.stream = sync_; score.play()
 	for a in _files("res://assets/audio/amb"): var p := AudioStreamPlayer.new(); p.bus = "Amb"; var s = load("res://assets/audio/amb/" + a); s.loop = true; p.stream = s; p.volume_db = -60.0; add_child(p); amb[a.get_basename()] = [p, 0.0]
+func _bus(n: String, to := "Master") -> int:
+	var i := AudioServer.get_bus_index(n)
+	if i < 0: AudioServer.add_bus(); i = AudioServer.bus_count - 1; AudioServer.set_bus_name(i, n); AudioServer.set_bus_send(i, to)
+	return i
+func _buses() -> void:
+	var v := _bus("Voice"); var m := _bus("Music"); var x := _bus("SFX"); var a := _bus("Amb")
+	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -0.6; AudioServer.add_bus_effect(0, lim)
+	for q in [[m, -26.0, 5.0], [a, -24.0, 3.0]]: var c := AudioEffectCompressor.new(); c.sidechain = "Voice"; c.threshold = q[1]; c.ratio = q[2]; c.attack_us = 30000.0; c.release_ms = 700.0; AudioServer.add_bus_effect(q[0], c)
+	var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 20500.0; AudioServer.add_bus_effect(x, lp)
+	var rv := AudioEffectReverb.new(); rv.room_size = 0.55; rv.damping = 0.6; rv.wet = 0.07; rv.dry = 1.0; rv.hipass = 0.25; AudioServer.add_bus_effect(x, rv)
+	var eq := AudioEffectCompressor.new(); eq.threshold = -18.0; eq.ratio = 2.5; eq.gain = 3.0; AudioServer.add_bus_effect(v, eq)
 func _files(d: String) -> Array:
 	var o := []
 	for f in ResourceLoader.list_directory(d): if f.ends_with(".ogg") and f not in o: o.append(f)
@@ -99,7 +110,7 @@ func _cue(s: AudioStream) -> void: cue.stream = s; cue.volume_db = 0.0; cue.play
 func _process(dt: float) -> void:
 	if G.atmos == null: return
 	if stems.size() > 0 and score.playing:
-		var t := score.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency(); var b := t * BPM / 60.0; var cur: float = G.atmos.beat; var n := 160.0
+		var t := score.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency(); var b := t * BPM / 60.0; var cur: float = G.atmos.beat; var n := 256.0
 		if absf(fposmod(b - cur + n * 0.5, n) - n * 0.5) > 0.3: G.atmos.beat = b
 		else: G.atmos.beat = cur + (fposmod(b - cur + n * 0.5, n) - n * 0.5) * 0.08
 	var playing: bool = G.main.playing and mode == "game"; _mix(dt, playing)
@@ -139,7 +150,7 @@ func _machines(dt: float) -> void:
 		if h[2] < 0.12 or not VOICE.has(h[1]): continue
 		var v: Array = VOICE[h[1]]; var div: int = int(v[2]) * 2; var ph: int = int(h[0]) * 5 % (div * 2)
 		if n % (div * 2) != ph and not (h[4] >= 200.0 and n % div == ph % div): continue
-		var deg: int = [0, 2, 4, 0, 4, 6, 2, 4][(int(h[0]) + n / (div * 2)) % 8]; var semi: int = root + int(v[1]) + SCALE[deg % 7] + 12 * (deg / 7); at(v[0], h[3], -15.0 + 9.0 * h[2], pow(2.0, semi / 12.0)); played += 1
+		var ch: Array = CHORD[root]; var semi: int = int(v[1]) + int(ch[[0, 2, 4, 1, 3, 2, 4, 1][(int(h[0]) + n / (div * 2)) % 8]]); at(v[0], h[3], -15.0 + 9.0 * h[2], pow(2.0, semi / 12.0)); played += 1
 const HUM := {"machine": "l_machine", "miner": "l_drill", "gen": "l_furnace", "geo": "l_steam", "pump": "l_pump", "well": "l_pump", "battery": "l_electric", "mast": "l_electric", "conductor": "l_choir", "plumb": "l_electric", "sink": "l_choir", "hub": "l_hub"}
 func _hums(p: Vector3) -> void:
 	var c := []
