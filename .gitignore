@@ -4,3 +4,5 @@ game/.godot/
 __pycache__/
 build/
 /scratch/
+.claude/
+*.import.bak
