@@ -286,8 +286,8 @@ func _aim(dt: float) -> void:
 	var foot: Vector3 = h.position if h else o + d * 4.0; var ni: int = G.main.marks.node_at(foot, 6.5)
 	if ni >= 0 and DB.c.nodes[DB.layout.nodes[ni].res] == "miner":
 		var res: String = DB.layout.nodes[ni].res; prompt = {"verb": "Mine", "name": DB.item_name(res), "icon": res, "prog": gather_t, "beat": true}
-		if use: _mine(dt, res, foot)
-		else: gather_t = 0.0
+		if use or jp: _mine(dt, res, foot, jp)
+		else: gather_t = maxf(0.0, gather_t - dt * 0.6)
 		return
 	var pk := G.world.pick(o, d, 4.2)
 	if not pk.is_empty():
@@ -296,11 +296,13 @@ func _aim(dt: float) -> void:
 			gather_t += dt / (0.35 if pk.set < 2 else 0.9)
 			if gather_t >= 1.0: gather_t = 0.0; G.world.harvest(pk); var n: int = pk.n * (2 if G.has("x:harvest") else 1); G.add(pk.item, n); G.stats.gathered += n; swing = 1.0; G.audio.at("rustle" if pk.item in ["reedpulp", "marrowfruit"] else "chop", pk.pos); G.event.emit("gathered:" + pk.item)
 		else: gather_t = 0.0
-func _mine(dt: float, res: String, at: Vector3) -> void:
+func _mine(dt: float, res: String, at: Vector3, tap: bool) -> void:
+	## Holding digs steadily. Tapping on the beat lands early and brings double.
 	var r := 1.0 if weapon.begins_with("mallet") else 0.7
 	gather_t += dt * r / 0.55
-	if gather_t >= 1.0:
-		gather_t = 0.0; swing = 1.0; var good := beat_ok(); var n := 2 if good else 1
+	var good := tap and beat_ok() and gather_t > 0.2
+	if gather_t >= 1.0 or good:
+		gather_t = 0.0 if not good else 0.21; swing = 1.0; var n := 2 if good else 1
 		if weapon == "mallet2": n += 1
 		G.add(res, n); G.stats.gathered += n; G.main.builder.spark(at, DB.col(res, "b"), 14 if good else 6, 5.0); G.audio.at("mine_beat" if good else "mine", at); shake(0.08); G.event.emit("mined:" + res)
 		if good: on_beat_t = 0.4

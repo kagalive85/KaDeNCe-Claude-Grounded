@@ -117,7 +117,9 @@ func open_choice() -> void: show_pane(PaneChoice.new())
 # ---------------------------------------------------------------- frame
 func _process(dt: float) -> void:
 	if hud == null: return
-	_mouse(); _pt -= dt
+	_mouse(); _pt -= dt; it.visible = pane == null and not hud.hidden_
+	var low: bool = G.story and G.story.in_cut or pane != null
+	sub_l.offset_bottom = lerpf(sub_l.offset_bottom, -22.0 if low else -170.0, 1.0 - exp(-dt * 14.0)); sub_l.offset_top = sub_l.offset_bottom - 80.0
 	if G.main.playing and _pt <= 0.0: _pt = 0.5; power_cache = G.fac.sim.power(); power_cache.sort_custom(func(a, b): return a[2] > b[2])
 	if tip_c.visible:
 		if tip_at == null or not is_instance_valid(tip_at) or not tip_at.is_visible_in_tree(): tip_c.visible = false
@@ -154,7 +156,7 @@ func subtitle(who: String, t: String, d: float, delay := 0.0) -> void:
 	if t == "" or not G.set_.subs: if sub_l: sub_l.create_tween().tween_property(sub_l, "modulate:a", 0.0, 0.25); return
 	if delay > 0.0: await get_tree().create_timer(delay).timeout
 	if id != _sub_id: return
-	sub_l.offset_bottom = -34.0 if G.story.in_cut else -170.0; sub_l.offset_top = sub_l.offset_bottom - 80.0; var w: Array = WHO.get(who, ["", "ffffff"]); sub_l.text = "[center][b][color=#%s]%s[/color][/b]\n%s[/center]" % [w[1], w[0], t.replace("[", "(")]; sub_l.create_tween().tween_property(sub_l, "modulate:a", 1.0, 0.2)
+	var w: Array = WHO.get(who, ["", "ffffff"]); sub_l.text = "[center][b][color=#%s]%s[/color][/b]\n%s[/center]" % [w[1], w[0], t.replace("[", "(")]; sub_l.create_tween().tween_property(sub_l, "modulate:a", 1.0, 0.2)
 	await get_tree().create_timer(d + 0.3).timeout
 	if id == _sub_id: sub_l.create_tween().tween_property(sub_l, "modulate:a", 0.0, 0.4)
 func intertitle(t: String, s: String) -> void:

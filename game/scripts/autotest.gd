@@ -5,7 +5,9 @@ var out := ""
 var fails := 0
 func run(m: Node) -> void: m.add_child(self); process_mode = PROCESS_MODE_ALWAYS; main = m; out = OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "user://"; _go()
 func ok(c: bool, t: String) -> void: print(("PASS " if c else "FAIL ") + t); fails += 0 if c else 1
-func wait(s: float) -> void: await get_tree().create_timer(s).timeout
+func wait(s: float) -> void:
+	if DisplayServer.get_name() == "headless": await get_tree().create_timer(s).timeout
+	else: await frames(clampi(int(s * 3.0), 2, 7) if not get_viewport().disable_3d else int(s * 25.0) + 6)
 func frames(n: int) -> void: for i in n: await get_tree().process_frame
 func pic(n: String) -> void:
 	if DisplayServer.get_name() == "headless": return
@@ -18,11 +20,13 @@ func _go() -> void:
 	print("DONE fails=", fails); get_tree().quit()
 func s_title() -> void: main.title(); await wait(3.0); await pic("title")
 func s_start() -> void:
+	if OS.get_environment("FLAT") != "": get_viewport().disable_3d = true
 	await main.new_game({"passive": true}); ok(main.playing, "new game starts"); await wait(2.0); await pic("spawn"); ok(G.player.is_on_floor(), "standing on the ground at %s" % G.player.global_position)
 func s_ui() -> void:
-	G.opts.all = true
+	get_viewport().disable_3d = true; G.opts.all = true
 	for i in ["iron_ore", "iron_ingot", "iron_plate", "iron_rod", "wire", "cable", "concrete"]: G.add(i, 200, true)
-	for q in ["inv", "build", "goals", "codex", "map"]: await key(q); await wait(0.6); await pic("ui_" + q); G.ui.close_all(); await frames(3)
+	for q in ["inv", "build", "goals", "codex", "map"]: await key(q); await wait(0.6); ok(G.ui.pane != null, "%s opens a screen" % q); await pic("ui_" + q); G.ui.close_all(); await frames(3)
+	get_viewport().disable_3d = false
 # ---------------------------------------------------------------- hands
 func look(p: Vector3) -> void:
 	var pl = G.player; for i in 2: var d: Vector3 = p - pl.eye(); pl.yaw = atan2(-d.x, -d.z); pl.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().physics_frame; await get_tree().process_frame
@@ -192,3 +196,14 @@ func s_warden() -> void:
 			G.hp = 100.0; await tp(Vector3(n.x + 25, 0, n.z)); await wait(3.0); var k: Array = main.fauna.beasts.filter(func(b): return b.sp == sp); print("   ", sp, " nest ", n, " tracked ", main.fauna.nests.has(i), " flag ", G.flags.get("nest%d" % i), " seen ", k.size(), " settled ", main.fauna._settled(n)); break
 func s_wide() -> void:
 	G.ui.l_hud.visible = true; await wait(1.0); await pic("wide")
+func s_ft() -> void:
+	for i in 6: var t := Time.get_ticks_msec(); await get_tree().process_frame; print("   frame ", Time.get_ticks_msec() - t, " ms, draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+func s_ui2() -> void:
+	## every machine-type panel, the hub, the desk, the workshop, the plumb, trains, menus
+	get_viewport().disable_3d = true; G.opts.all = true; var x := 0; var o: Vector3 = G.player.global_position
+	for i in ["iron_ore", "iron_ingot", "iron_plate", "iron_rod", "wire", "cable", "concrete", "raw_quartz", "reinforced_plate", "motor"]: G.add(i, 120, true); G.seen["i:" + i] = true
+	for b in (OS.get_environment("PB").split(",") if OS.get_environment("PB") != "" else PackedStringArray(["hub", "desk", "workshop", "plumb", "conductor", "droneport", "station", "depot", "sink", "battery", "bench"])):
+		var p := o + Vector3((x % 9 - 4) * 26.0, 0, -30.0 - (x / 9) * 26.0); p.y = G.world.h(p.x, p.z); x += 1; var id: int = G.fac.add(b, p, 0.4)
+		if DB.builds[b].kind == "machine": var rs := DB.recipes.keys().filter(func(r): return DB.recipes[r].machine == b); G.fac.sim.set_recipe(id, rs[0])
+		G.fac.sim.insert(id, "iron_ore", 40); G.ui.open_building(id); await wait(0.6); await pic("p_" + b); G.ui.close_all(); await frames(2)
+	G.ui.show_pane(PaneMenu.new("pause")); await wait(0.6); await pic("p_menu"); G.ui.close_all(); G.ui.open_choice(); await wait(0.6); await pic("p_choice"); G.ui.close_all(); await frames(2); get_viewport().disable_3d = false

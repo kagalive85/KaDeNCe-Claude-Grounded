@@ -52,7 +52,7 @@ func _unlock(ids: Array, title: String, desc: String) -> void:
 			"r": ic = DB.recipes[i].out[0][0] if DB.recipes.has(i) else ""; nm = DB.recipes[i].name if DB.recipes.has(i) else i
 			"e": ic = "e_" + i; nm = DB.c.equipment[i].name if DB.c.equipment.has(i) else "Locomotive"
 			"i": nm = "+%s pocket slots" % i
-			_: nm = {"x:groove": "Machines settle into cadence faster", "x:chorus": "Stronger cadence bonus", "x:tempo": "Tempo up to 250", "x:overtone": "More Overtones", "x:mine": "Safer blasting", "x:depot": "Murmur Depot", "x:quiet": "Softer steps", "x:ward": "Hush Ward", "x:codex": "Creature notes", "x:codex2": "Sounder finds Held Notes", "x:light": "Brighter lamp", "x:harvest": "Double harvest"}.get(u, u)
+			_: nm = {"x:groove": "Machines settle into cadence faster", "x:chorus": "Stronger cadence bonus", "x:tempo": "Tempo up to 250", "x:overtone": "More Overtones", "x:mine": "Safer blasting", "x:depot": "Pocket Depot", "x:quiet": "Softer steps", "x:ward": "Hush Ward", "x:codex": "Creature notes", "x:codex2": "Sounder finds Held Notes", "x:light": "Brighter lamp", "x:harvest": "Double harvest"}.get(u, u)
 		var q := UI.hb(8, [UI.icon(ic, 40) if ic != "" else UI.gap(2, 40), UI.lbl(nm, 18)]); q.custom_minimum_size.x = 210; f.add_child(q)
 	card = g; add_child(g); g.position = Vector2(38, size.y * 0.36); g.modulate.a = 0.0; var tw := g.create_tween(); tw.tween_property(g, "modulate:a", 1.0, 0.4); tw.parallel().tween_property(g, "position:x", 38.0, 0.5).from(-40.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_interval(8.0); tw.tween_property(g, "modulate:a", 0.0, 0.8); tw.tween_callback(g.queue_free); G.audio.ui("unlock")
 

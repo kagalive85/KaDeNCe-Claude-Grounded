@@ -14,7 +14,7 @@ def lead(id, site, text, need): LEADS.append(dict(id=id, site=site, text=text, n
 def cut(id, *shots): CUTS[id] = [dict(zip(('at', 'a', 'b', 'look', 'dur', 'line', 'fx'), s + (None,) * (7 - len(s)))) for s in shots]
 
 # ============================================================ ACT I: ANACRUSIS
-goal('ore', 'Mine 12 iron ore', 'Walk to the rust-red stones near your pod and hold [use]. Let go of nothing. Strike as the ring closes and you get double.', k='count', i='iron_ore', n=12)
+goal('ore', 'Mine 12 iron ore', 'Walk to the rust-red stones near your pod and hold [use] to dig. Or tap [use] on the beat, as the ring closes, and get double.', k='count', i='iron_ore', n=12)
 goal('hub', 'Put down the Hub', 'Press [build], pick the Hub, find some flat ground and click. It is free, and it is home.', k='built', b='hub')
 goal('rods', 'Forge 10 iron rods', 'Press [inv] for your pockets. Craft ore into ingots, then ingots into rods. Tap [jump] on the beat to work faster.', k='count', i='iron_rod', n=10)
 goal('m_bench', 'Deliver the rods at the Hub', 'Look at the Hub terminal and press [use]. Put the rods in, then ship it.', k='ms', id='bench')

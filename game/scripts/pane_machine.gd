@@ -96,7 +96,7 @@ func _power_line() -> void: var l := UI.lbl("", 20); L.add_child(l); live.append
 func _store() -> void:
 	var t := UI.lbl("", 19, UI.MUTE); L.add_child(UI.hb(12, [section("Inside"), t, UI.grow(UI.gap()), UI.Btn.new("Take everything", 17, func(): for s in inf().get("slots", []): _take(s[0], 99999))])); var f := UI.flow(5); L.add_child(UI.fill(UI.scroll(f)))
 	live.append(func():
-		var z := inf(); var sl: Array = z.get("slots", []) if k != "depot" else G.fac.sim.depot(); t.text = "%d of %d slots" % [sl.size(), int(z.get("cap", 0))] if k != "depot" else "Shared by every Murmur Depot"
+		var z := inf(); var sl: Array = z.get("slots", []) if k != "depot" else G.fac.sim.depot(); t.text = "%d of %d slots" % [sl.size(), int(z.get("cap", 0))] if k != "depot" else "Shared by every Pocket Depot"
 		if k == "fplatform": UI.clear(f); f.add_child(UI.hb(12, [UI.icon(z.get("item", ""), 70), UI.lbl("%s cubic metres" % UI.num(z.get("amt", 0.0)), 22)])); return
 		while f.get_child_count() > sl.size(): var c := f.get_child(f.get_child_count() - 1); f.remove_child(c); c.queue_free()
 		while f.get_child_count() < sl.size(): var c := UI.Slot.new(64); f.add_child(c); c.click.connect(func(bt, _s): (_take(c.id, G.stack(c.id) if bt == 1 else 1) if k != "depot" else _dep(c.id, G.stack(c.id) if bt == 1 else 1)))

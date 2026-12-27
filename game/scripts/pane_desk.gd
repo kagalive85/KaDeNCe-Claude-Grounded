@@ -6,7 +6,7 @@ var tabs := []
 var bar: UI.Bar
 var bl: Label
 func open() -> void:
-	var o := frame("Listening Desk", Vector2(1420, 820)); for i in 3: var b := UI.Btn.new(["Studies", "Variations", "Murmur Depot"][i], 20, func(): tab = i; _all()); tools.add_child(b); tabs.append(b); if i == 2 and not G.has("x:depot"): b.visible = false
+	var o := frame("Sounding Desk", Vector2(1420, 820)); for i in 3: var b := UI.Btn.new(["Studies", "Variations", "Pocket Depot"][i], 20, func(): tab = i; _all()); tools.add_child(b); tabs.append(b); if i == 2 and not G.has("x:depot"): b.visible = false
 	bl = UI.lbl("", 19, UI.MUTE); bar = UI.Bar.new(500, 4, UI.TEAL); o.add_child(UI.hb(16, [bl, bar])); bar.size_flags_vertical = SIZE_SHRINK_CENTER; v = UI.v(12); o.add_child(UI.fill(UI.scroll(v))); G.progress_changed.connect(_all); live.append(_live); _all()
 func _live() -> void:
 	var r: Dictionary = G.researching; bar.visible = not r.is_empty(); if r.is_empty(): bl.text = "Overtones: %d" % G.overtones; return
@@ -41,4 +41,4 @@ func _card(r: String) -> Control:
 	var q = DB.recipes[r]; var st := StyleBoxFlat.new(); st.bg_color = Color(UI.BONE, 0.05); st.set_content_margin_all(20); var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", st); pc.custom_minimum_size = Vector2(420, 330); var g := UI.v(10); pc.add_child(g); g.add_child(UI.lbl(q.name, 25, UI.BONE, "bold")); g.add_child(UI.lbl("%s, every %s s" % [DB.builds.get(q.machine, {"name": "By hand"}).name, UI.num(q.time)], 17, UI.MUTE)); g.add_child(PaneMachine.recipe_row(q, 56)); g.add_child(UI.fill(UI.gap())); var b := UI.Btn.new("Learn it for 1 Overtone", 20, func(): if G.overtones > 0: G.overtones -= 1; G.flags["offer"] = []; G.audio.ui("unlock"); G.grant(["r:" + r])); b.off = G.overtones < 1; g.add_child(b); return pc
 func _depot() -> void:
 	v.add_child(UI.para("The Murmur keeps what you give it somewhere else, and hands it back wherever you are. Building and crafting draw on it by themselves.", 20, UI.MUTE, 1200)); var c := 2 + G.depot_level * 2; var b := UI.Btn.new("Deepen it for %d Overtones" % c, 21, func(): G.overtones -= c; G.depot_level += 1; G.apply_perks(); G.progress_changed.emit()); b.off = G.overtones < c or G.depot_level >= 5; v.add_child(UI.hb(16, [UI.lbl("Depth %d" % (G.depot_level + 1), 24, UI.BONE, "bold"), b])); var f := UI.flow(6); v.add_child(f); for i in G.depot_amt: f.add_child(UI.Slot.new(68, i, int(G.depot_amt[i])))
-	if G.depot_amt.is_empty(): v.add_child(UI.lbl("Nothing in it yet. Belt something into a Murmur Depot.", 19, UI.DIM))
+	if G.depot_amt.is_empty(): v.add_child(UI.lbl("Nothing in it yet. Belt something into a Pocket Depot.", 19, UI.DIM))

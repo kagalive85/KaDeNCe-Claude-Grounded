@@ -15,8 +15,8 @@ func frame(t: String, s := Vector2(1240, 800), sub := "") -> VBoxContainer:
 	h.add_child(UI.grow(UI.gap())); h.add_child(tools); if closable: var x := UI.Btn.new("Close", 18, func(): G.ui.close_all()); x.quiet = true; h.add_child(x)
 	o.add_child(UI.gap(0, 2)); o.add_child(h); body = UI.v(14); o.add_child(UI.fill(body)); glass.modulate.a = 0.0; return body
 func _ready() -> void:
-	if glass: var tw := create_tween(); tw.tween_property(glass, "modulate:a", 1.0, 0.16)
 	open(); beat()
+	if glass: var tw := create_tween(); tw.tween_property(glass, "modulate:a", 1.0, 0.16)
 func open() -> void: pass
 func beat() -> void: for c in live: c.call()
 func _process(dt: float) -> void: _t -= dt; if _t <= 0.0: _t = 0.2; beat()

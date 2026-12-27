@@ -143,6 +143,13 @@ func leads() -> Array:
 		elif c.begins_with("phase:"): ok = G.phase >= int(c.substr(6))
 		else: ok = G.flags.has(c)
 		if ok and not G.flags.has("site:" + l.site): var s: Dictionary = G.main.marks.site(l.site); o.append({"text": l.text, "pos": Vector3(s.x, G.world.h(s.x, s.z) + 6.0, s.z)})
+	var want: String = {"ore": "iron_ore", "m_hands": "copper_ore", "m_moving": "limestone", "bore": "iron_ore", "m_steam": "coal"}.get(goal().get("id", ""), "")
+	if want != "":
+		var p: Vector3 = G.player.global_position; var bd := 1e9; var b := {}
+		for i in DB.layout.nodes.size():
+			var n = DB.layout.nodes[i]; if n.res != want or G.fac.used_nodes.has(i): continue
+			var d := Vector2(n.x - p.x, n.z - p.z).length(); if d < bd: bd = d; b = n
+		if not b.is_empty() and bd > 12.0: o.append({"text": DB.item_name(want), "pos": Vector3(b.x, G.world.h(b.x, b.z) + 3.0, b.z)})
 	return o
 
 # ---------------------------------------------------------------- logs and markers

@@ -60,6 +60,12 @@ void fragment(){
 		if (ck > 0.01){
 			vec3 an = abs(N); float CScl = id == 1 ? 0.10 : 0.085; Mt c1 = grab(wp.zy * CScl * vec2(1, -1), float(CL[id]), bx.zy * CScl, by.zy * CScl), c2 = grab(wp.xy * CScl * vec2(1, -1), float(CL[id]), bx.xy * CScl, by.xy * CScl);
 			float bw = pow(an.x, 4.0) / (pow(an.x, 4.0) + pow(an.z, 4.0) + 1e-4); c = blend(c2, c1, bw);
+			// distant rock: a much larger, turned sample hides the tiling
+			if (far > 0.01){
+				float B2 = CScl * 0.155; vec2 zu = vec2(wp.z * 0.94 + wp.y * 0.34, wp.y * 0.94 - wp.z * 0.34), xu = vec2(wp.x * 0.94 + wp.y * 0.34, wp.y * 0.94 - wp.x * 0.34);
+				vec2 warp = (nz.rg - 0.5) * 0.9; bool sx = an.x > an.z; vec2 u2 = (sx ? zu : xu) * B2 + warp; vec2 ddx = (sx ? bx.zy : bx.xy) * B2, ddy = (sx ? by.zy : by.xy) * B2;
+				Mt g = grab(u2, float(CL[id]), ddx, ddy); c.a = mix(c.a, g.a, far * 0.88); c.h = mix(c.h, g.h, far * 0.9); c.n = mix(c.n, g.n, far * 0.85); c.r = mix(c.r, g.r, far); c.ao = mix(c.ao, g.ao, far);
+			}
 			c.a = tint(c.a, CT[id], CS[id]);
 			if (id == 5){ float st = wp.y * 0.115 + nz.r * 1.6; vec3 bnd = mix(vec3(1.2, 0.80, 0.62), vec3(0.62, 0.30, 0.26), smoothstep(0.35, 0.65, fract(st))); bnd = mix(bnd, vec3(1.35, 1.12, 0.92), smoothstep(0.9, 0.96, fract(st * 0.37))); c.a *= bnd; }
 			if (id == 2){ iri = max(iri, ck); }
@@ -80,7 +86,7 @@ void fragment(){
 	// cantite threads: thin lines of light in the crater that answer the beat
 	float ve = texture(g_noise, wp.xz * 0.011 + wp.y * 0.006).g; float vein = smoothstep(0.955, 0.985, ve + (nf.a - 0.5) * 0.035);
 	vec3 em = vec3(0.30, 1.0, 0.88) * vein * w[8] * (0.35 + 1.5 * g_night) * (0.55 + 0.9 * exp(-fract(g_beat - length(wp.xz) * 0.004) * 4.0));
-	if (iri > 0.0){ float ph = wp.y * 0.055 + dot(N, V) * 0.9 + nz.r * 1.5 + res.h * 0.15; vec3 ir = irid(ph); res.a = mix(res.a, ir * (0.30 + 0.5 * res.h), iri * 0.86); METALLIC = 0.85 * iri; res.r = mix(res.r, 0.20 + 0.25 * res.r, iri); }
+	if (iri > 0.0){ float ph = wp.y * 0.055 + dot(N, V) * 0.9 + nz.r * 1.5 + res.h * 0.15; vec3 ir = irid(ph); ir = mix(vec3(dot(ir, vec3(0.33))), ir, 0.62) * vec3(0.98, 0.94, 1.02); ir = mix(ir, vec3(0.52, 0.49, 0.54), smoothstep(0.35, 0.75, nf.g) * 0.55); res.a = mix(res.a, ir * (0.24 + 0.40 * res.h), iri * 0.84); METALLIC = 0.55 * iri; res.r = mix(res.r, 0.36 + 0.34 * res.r, iri); }
 	// bend geometric normal by the material normal, in the plane of the surface
 	vec3 T = normalize(cross(vec3(0.0, 0.0, 1.0), N) + vec3(0.0001, 0.0, 0.0)); vec3 B = cross(N, T); T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x); B = normalize(vec3(0.0, 0.0, 1.0) - N * N.z);
 	float ns = mix(1.15, 0.6, far); vec3 wn = normalize(N * res.n.z + T * res.n.x * ns + B * res.n.y * ns);
