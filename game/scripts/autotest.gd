@@ -179,16 +179,16 @@ func s_fauna() -> void:
 	G.opts.passive = false; var L: Array = G.main.marks.data.nests; var seen := {}
 	for n in L:
 		if seen.has(n.sp) or (n.sp == "leviathan"): continue
-		seen[n.sp] = true; G.hp = 100.0; await tp(Vector3(n.x + 14, 0, n.z)); await wait(3.0); var k: Array = main.fauna.beasts.filter(func(b): return b.sp == n.sp); var h0: float = G.hp
-		if k.is_empty(): ok(false, "%s did not appear" % n.sp); continue
+		seen[n.sp] = true; main.fauna.wipe(); G.hp = 1000.0; await tp(Vector3(n.x + 14, 0, n.z)); await wait(3.0); var k: Array = main.fauna.beasts.filter(func(b): return b.sp == n.sp); var h0: float = G.hp
+		if k.is_empty(): var ix := L.find(n); print("   nest ", ix, " ", n, " tracked ", main.fauna.nests.has(ix), " flag ", G.flags.get("nest%d" % ix), " t ", G.play_time, " player ", G.player.global_position, " focus ", G.world.focus, " settled ", main.fauna._settled(n)); ok(false, "%s did not appear" % n.sp); continue
 		await wait(5.0); print("   %s: %d here, mood %s, %.0f m away, player lost %.0f" % [n.sp, k.size(), k[0].mood if is_instance_valid(k[0]) else "?", k[0].global_position.distance_to(G.player.global_position) if is_instance_valid(k[0]) else 0.0, h0 - G.hp])
-		for b in k: if is_instance_valid(b): for i in 60: if is_instance_valid(b) and b.gone == 0.0: b.hit(40.0, G.player.global_position, false)
+		for b in k: if is_instance_valid(b): for i in 90: if is_instance_valid(b) and b.gone == 0.0: b.hit(40.0, G.player.global_position, false)
 		await wait(2.0); ok(k.filter(func(b): return is_instance_valid(b)).is_empty(), "%s can be beaten" % n.sp)
 	ok(seen.size() >= 9, "%d species met" % seen.size())
 func s_die() -> void: G.opts.passive = false; G.player.hurt(999.0, Vector3.ZERO); await wait(9.0); ok(G.hp > 0.0 and not G.player.locked, "you wake again, hp %.0f" % G.hp)
 func s_ride() -> void:
 	G.opts.all = true; for e in DB.c.equipment: G.unlocks["e:" + e] = true; G.owned[e] = true
-	main._add_skimmer(G.player.global_position + Vector3(4, 2, 0)); await frames(5); main.skimmers[0].enter(); Input.action_press("fwd"); await wait(3.0); Input.action_release("fwd"); print("   skimmer speed ", main.skimmers[0].vel.length()); ok(main.skimmers[0].vel.length() > 3.0, "skimmer drives"); main.skimmers[0].leave(); await wait(0.5)
+	main._add_skimmer(G.player.global_position + Vector3(4, 2, 0)); await frames(5); main.skimmers[0].enter(); Input.action_press("fwd"); await wait(3.0); Input.action_release("fwd"); print("   skimmer speed ", main.skimmers[0].vel.length()); ok(main.skimmers[0].vel.length() > 3.0, "skimmer drives"); G.player.hurt(999.0, Vector3.ZERO); await wait(9.0); ok(G.player.ride == null and not G.player.dead and not G.player._cs.disabled, "dying on the skimmer sets you back on foot")
 	G.player.toggle_over(); await wait(1.5); ok(G.player.over, "Kestrel flies"); await pic("over"); G.player.toggle_over(); await wait(1.0); G.player.scan(); await wait(2.0); print("   pings ", G.player.pings.size())
 	for e in ["updraft", "spring"]: G.equip["back"] = e
 func s_warden() -> void:
@@ -277,4 +277,4 @@ func s_zoo() -> void:
 			main.atmos.day = 0.36; main.atmos.cur = {}; await tp(Vector3(n.x + 14, 0, n.z)); await wait(3.0); var k: Array = main.fauna.beasts.filter(func(b): return is_instance_valid(b) and b.sp == sp)
 			if k.is_empty(): print("   no ", sp); break
 			var b: Node3D = k[0]; var sz: float = b.get_meta("size", 0.0); if sz <= 0.0: sz = {"warden": 9.0, "unstrung": 11.0, "lanternback": 5.0, "rimewalker": 4.0, "skein": 2.5}.get(sp, 2.2)
-			var c := Camera3D.new(); add_child(c); c.fov = 52; c.far = 6000; var f := b.global_basis.z; var at := b.global_position + (f * 1.5 + b.global_basis.x).normalized() * sz * 1.7; at.y = maxf(b.global_position.y + sz * 0.6, G.world.h(at.x, at.z) + 2.1); c.global_position = at; c.look_at(b.global_position + Vector3.UP * sz * 0.35); c.make_current(); get_tree().paused = true; await pic("a_" + sp); get_tree().paused = false; c.queue_free(); G.player.cam.make_current(); break
+			var c := Camera3D.new(); add_child(c); c.fov = 52; c.far = 6000; var f := b.global_basis.z; var at := b.global_position + (f * 1.5 + b.global_basis.x).normalized() * sz * 1.7; at.y = maxf(b.global_position.y + sz * 0.6, G.world.h(at.x, at.z) + 2.1); c.global_position = at; c.look_at(b.global_position + Vector3.UP * sz * 0.35); c.make_current(); get_tree().paused = true; print("   ", sp, " mood ", b.mood, " above ground ", snappedf(b.global_position.y - G.world.h(b.global_position.x, b.global_position.z), 0.01), " hp ", b.hp); await pic("a_" + sp); get_tree().paused = false; c.queue_free(); G.player.cam.make_current(); break

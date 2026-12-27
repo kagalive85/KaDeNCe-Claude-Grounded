@@ -18,7 +18,7 @@ static func _rate(c: Array, pm: float, s: float) -> Control: var q := UI.Slot.ne
 func inf() -> Dictionary: return G.fac.sim.info(id)
 func open() -> void:
 	b = G.fac.nodes[id].b; k = G.fac.kind(b); var o := frame(DB.builds[b].name, Vector2(1360, 780)); var h := UI.hb(34); o.add_child(UI.fill(h)); L = UI.v(14); h.add_child(UI.grow(L)); R = UI.v(10); R.custom_minimum_size.x = 470; h.add_child(R)
-	R.add_child(UI.hb(10, [section("Your pockets"), UI.grow(UI.gap()), UI.Btn.new("Sort", 16, func(): G.sort_inv())])); var pk := Pocket.new(7, 61); pk.send = _send; R.add_child(UI.fill(UI.scroll(pk))); R.add_child(UI.lbl("Click a stack to put it in, right click for half.", 16, UI.DIM)); _left()
+	R.add_child(UI.hb(10, [section("Your pockets"), UI.grow(UI.gap()), UI.Btn.new("Sort", 16, func(): G.sort_inv())])); var pk := Pocket.new(7, 61); pk.send = _send; R.add_child(UI.fill(UI.scroll(pk))); R.add_child(UI.lbl("" if b in ["accum", "battery", "conductor", "pylon"] else "Click a stack to put it in, right click for half.", 16, UI.DIM)); _left()
 	if G.paint_ok(b): tools.add_child(_paints())
 func _paints() -> Control:
 	var h := UI.hb(4); for c in ["", "cfc6b4", "b8603a", "4a6e78", "2f3438", "7a4a52", "8a9a5a", "c8a24a", "5a5480"]: var r := ColorRect.new(); r.color = Color(c) if c != "" else G.fac.paint_of(b); r.custom_minimum_size = Vector2(20, 20); r.size_flags_vertical = SIZE_SHRINK_CENTER; r.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: G.fac.paint(id, c if c != "" else G.fac.paint_of(b).to_html(false)); G.audio.ui("tick")); h.add_child(r)
@@ -101,7 +101,7 @@ func _made() -> void:
 		UI.clear(f); var r: Array = G.fac.sim.rates().filter(func(q): return q[1] > 0.05); r.sort_custom(func(a, b): return a[1] > b[1])
 		if r.is_empty(): f.add_child(UI.lbl("Nothing yet", 19, UI.DIM))
 		for q in r.slice(0, 24): f.add_child(UI.hb(10, [UI.icon(q[0], 30), UI.grow(UI.lbl(DB.item_name(q[0]), 18)), UI.lbl(UI.num(q[1]), 17, UI.TEAL, "mono")])))
-func _power_line() -> void: var l := UI.lbl("", 20); L.add_child(l); live.append(func(): var z := inf(); l.text = "Grid uses %s of %s MW" % [UI.num(z.get("demand", 0.0)), UI.num(z.get("cap", 0.0))] if z.has("cap") else "Not on a grid"; l.add_theme_color_override("font_color", UI.RED if z.get("sat", 1.0) < 0.99 else UI.BONE))
+func _power_line() -> void: var l := UI.lbl("", 20); L.add_child(l); live.append(func(): var z := inf(); l.text = "Grid uses %s of %s MW" % [UI.num(z.get("demand", 0.0)), UI.num(z.get("cap", 0.0))] if z.has("cap") else "Not on a grid"; l.add_theme_color_override("font_color", UI.RED if z.get("sat", 1.0) < 0.99 and z.get("demand", 0.0) > 0.0 else UI.BONE))
 
 # ---------------------------------------------------------------- holding
 func _store() -> void:

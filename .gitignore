@@ -6,3 +6,5 @@ build/
 /scratch/
 .claude/
 *.import.bak
+/release/KaDeNCe/
+/release/KaDeNCe.zip

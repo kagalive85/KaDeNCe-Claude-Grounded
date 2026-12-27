@@ -82,6 +82,8 @@ func _refade() -> void: await _settle(9.0, 1.0); if titling: G.ui.fade(0.0, 2.0)
 func _begin(p: Vector3, y: float) -> void:
 	titling = false; world.cam = null
 	if player == null: player = Player.new(); player.process_mode = PROCESS_MODE_PAUSABLE; G.player = player; add_child(player); builder = Builder.new(); builder.process_mode = PROCESS_MODE_PAUSABLE; add_child(builder)
+	if is_instance_valid(player.ride): player.ride.leave()
+	player.ride = null; player.tube = {}; player._cs.disabled = false
 	player.dead = false; player.over = false; player.weapon = G.equip.weapon; player.spawn(p, y); world.cam = player.cam; world.focus = p; player.cam.global_position = p + Vector3.UP * 1.6; player.cam.make_current(); player.cam.fov = G.set_.fov; atmos.running = true
 	G.ui.loading(0.3, "Finding the ground"); await _settle(24.0, 0.3)
 	var gy := maxf(world.h(p.x, p.z), world.water_level(p.x, p.z)); if p.y < gy + 0.2 or G.new_game: p.y = gy + 0.3; player.spawn(p, y)

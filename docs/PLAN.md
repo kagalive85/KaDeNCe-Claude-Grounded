@@ -17,7 +17,7 @@ Tie-breakers: visual spectacle, factory depth, world and exploration.
 | Engine | Godot 4.7.2, Forward+ / Vulkan | SDFGI, SSR, SSIL, volumetric fog, FSR2, Windows export |
 | Core | Rust GDExtension (`rust/`) | world generation, terrain meshing, scattering, factory simulation |
 | Models | Blender 4.5 headless scripts (`tools/blender`) | one consistent machine kit, baked AO and edge wear |
-| Materials | Poly Haven / ambientCG (CC0) | scanned rock, ground and metal |
+| Materials | Poly Haven (CC0) | scanned rock, ground and metal |
 | Audio | scripted synthesis + open samples, Kokoro TTS (Apache-2.0) | score, stems, machine voices, Tacit |
 
 ## World - Sarabande, 8.2 x 8.2 km, hand-composed
