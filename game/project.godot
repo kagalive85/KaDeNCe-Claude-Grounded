@@ -26,6 +26,7 @@ buses/default_bus_layout="res://audio_bus.tres"
 [autoload]
 
 DB="*res://scripts/db.gd"
+G="*res://scripts/state.gd"
 
 [display]
 
@@ -50,6 +51,7 @@ global_illumination/sdfgi/probe_ray_count=2
 environment/volumetric_fog/volume_size=96
 environment/volumetric_fog/volume_depth=96
 limits/cluster_builder/max_clustered_elements=1024
+limits/global_shader_variables/buffer_size=262144
 
 [shader_globals]
 

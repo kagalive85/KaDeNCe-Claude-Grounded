@@ -6,11 +6,11 @@ uniform sampler2DArray ta : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2DArray tn : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float layer = 0.0; uniform float scl = 0.45; uniform vec3 base : source_color = vec3(0.5); uniform float metal = 0.6; uniform float rough = 0.5; uniform float paint_k = 0.0; uniform float dark_k = 1.0;
 uniform float wear_k = 0.8; uniform vec3 wear_c : source_color = vec3(0.62, 0.60, 0.57); uniform float grime = 0.6; uniform float nstr = 0.7; uniform float tex_k = 0.5;
-uniform vec3 glow : source_color = vec3(1.0, 0.7, 0.4); uniform float glow_k = 0.0; uniform int mode = 0; uniform float irid_k = 0.0; uniform float stripe = 0.0;
+uniform vec3 glow : source_color = vec3(1.0, 0.7, 0.4); uniform float glow_k = 0.0; uniform int mode = 0; uniform float irid_k = 0.0; uniform float stripe = 0.0; uniform float plain = 0.0;
 instance uniform vec4 paint : source_color = vec4(0.80, 0.45, 0.16, 1.0);
 varying vec3 op; varying vec3 on; varying vec3 wp; varying flat float sd;
 void vertex(){
-	op = VERTEX; on = NORMAL; motion(VERTEX, NORMAL, UV, UV2); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; sd = fract(dot(MODEL_MATRIX[3].xyz, vec3(0.137, 0.311, 0.173)));
+	op = VERTEX; on = NORMAL; if (plain > 0.5) COLOR = vec4(0.95, 0.14, 0.0, 0.0); else motion(VERTEX, NORMAL, UV, UV2); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; sd = fract(dot(MODEL_MATRIX[3].xyz, vec3(0.137, 0.311, 0.173)));
 }
 void fragment(){
 	float lod = -VERTEX.z; vec3 w = pow(abs(on), vec3(5.0)); w /= w.x + w.y + w.z + 1e-4; vec3 p = op * scl + sd * 7.0; vec3 a = vec3(0.0); vec4 q = vec4(0.0); vec3 nn = vec3(0.0);

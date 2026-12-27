@@ -22,6 +22,7 @@ var rain: GPUParticles3D
 var motes: GPUParticles3D
 var flash := 0.0
 var exposure := 1.0
+var space := false      # cutscenes in orbit light themselves
 # zenith, horizon, haze, fog colour, fog density, volumetric density, cloud cover, gain, aurora, mote colour
 const P := [
 	["0f3a4a", "c98f70", "e8a070", "a88a80", 0.00055, 0.010, 0.44, "fff8f0", 0.0, "ffd8a0"],
@@ -81,7 +82,7 @@ func _process(dt: float) -> void:
 	_next_weather -= dt
 	if _next_weather < 0.0: storm_to = 0.0 if storm_to > 0.0 else randf_range(0.5, 1.0); _next_weather = randf_range(90, 200) if storm_to > 0.0 else randf_range(360, 900)
 	storm = move_toward(storm, storm_to, dt * 0.03)
-	apply(1.0 - exp(-dt * 0.6))
+	if not space: apply(1.0 - exp(-dt * 0.6))
 
 func _mix(k: PackedFloat32Array) -> Dictionary:
 	var o := {"z": Color(0, 0, 0), "h": Color(0, 0, 0), "a": Color(0, 0, 0), "f": Color(0, 0, 0), "d": 0.0, "v": 0.0, "c": 0.0, "g": Color(0, 0, 0), "au": 0.0, "m": Color(0, 0, 0)}

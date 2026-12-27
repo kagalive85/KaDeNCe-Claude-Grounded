@@ -197,6 +197,9 @@ func mach_mat(m: String) -> Material:
 		var src: Dictionary = MM.get(m, MM.dark)
 		for k in src: d[k] = C(src[k]) if src[k] is String else src[k]
 		return mach(d))
+## Same materials for extruded belts, pipes and rails, which carry no motion or wear data.
+func path_mat(m: String) -> Material:
+	return cached("p:" + m, func(): var q: ShaderMaterial = mach_mat(m).duplicate(); q.set_shader_parameter("plain", 1.0); return q)
 func load_machines(file: String) -> void:
 	var s: Node = load("res://assets/models/%s.glb" % file).instantiate()
 	for n in s.find_children("*", "MeshInstance3D", true, false):
