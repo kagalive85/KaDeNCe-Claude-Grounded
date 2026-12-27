@@ -1,0 +1,6 @@
+rust/target/
+game/.godot/
+*.blend1
+__pycache__/
+build/
+/scratch/
