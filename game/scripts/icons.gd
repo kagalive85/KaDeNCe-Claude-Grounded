@@ -2,7 +2,7 @@ extends Node3D
 ## Bakes item, building and equipment icons: res://icons.tscn
 func _ready() -> void:
 	get_window().mode = Window.MODE_WINDOWED; get_window().size = Vector2i(320, 240)
-	DB.load_items(); DB.load_machines("machines"); DB.load_actors()
+	DB.load_items(); DB.load_machines("machines"); DB.load_machines("gear"); DB.load_actors()
 	var S := 128; var vp := SubViewport.new(); vp.size = Vector2i(S * 2, S * 2); vp.transparent_bg = true; vp.own_world_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 	var env := Environment.new(); var sky := Sky.new(); var psm := ProceduralSkyMaterial.new(); psm.sky_top_color = Color("6a8a9a"); psm.sky_horizon_color = Color("f0d8c0"); psm.ground_horizon_color = Color("a08a80"); psm.ground_bottom_color = Color("302a28"); sky.sky_material = psm
 	env.background_mode = Environment.BG_CLEAR_COLOR; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.35
@@ -13,6 +13,8 @@ func _ready() -> void:
 	for id in DB.item_mesh: list.append([id, DB.item_mesh[id], 32.0])
 	for id in DB.builds: if DB.meshes.has(id): list.append(["b_" + id, DB.meshes[id], 215.0 if DB.builds[id].kind in ["miner"] else 32.0])
 	for e in [["mallet", "fp_mallet"], ["mallet2", "fp_bell"], ["caster", "fp_caster"], ["caster2", "fp_caster2"], ["kestrel", "kestrel"], ["sounder2", "fp_sounder"], ["skimmer", "skimmer"], ["engine", "engine"]]: list.append(["e_" + e[0], DB.actors[e[1]], 60.0])
+	for g in ["mask", "spring", "updraft", "plate", "weave"]: list.append(["e_" + g, DB.meshes["g_" + g], 155.0])
+	for c in ["mumbler", "lanternback", "skein", "thimblewick", "leviathan", "glasshound", "spitter", "warden", "rimewalker", "unstrung"]: list.append(["c_" + c, DB.actors[c], 35.0])
 	var cols := 20; var rows := int(ceil(list.size() / float(cols))); var sheet := Image.create(cols * S, rows * S, false, Image.FORMAT_RGBA8); var map := {}
 	for i in list.size():
 		var n: Node3D

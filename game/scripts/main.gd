@@ -31,14 +31,14 @@ func _ready() -> void:
 	DB.load_machines("machines"); ui.loading(0.42, "Assembling machines"); await get_tree().process_frame
 	DB.load_items(); DB.load_machines("props"); ui.loading(0.52, "Raising ruins"); await get_tree().process_frame
 	DB.load_actors(); ui.loading(0.6, "Waking the fauna"); await get_tree().process_frame
-	world = World.new(); G.world = world; add_child(world); marks = Marks.new(); marks.load_data(); add_child(marks); await get_tree().process_frame
+	world = World.new(); world.process_mode = PROCESS_MODE_PAUSABLE; G.world = world; add_child(world); marks = Marks.new(); marks.process_mode = PROCESS_MODE_PAUSABLE; marks.load_data(); add_child(marks); await get_tree().process_frame
 	world.setup(); marks.clear(world.k); ui.loading(0.78, "Reading the terrain"); await get_tree().process_frame
-	atmos = Atmos.new(); G.atmos = atmos; add_child(atmos)
+	atmos = Atmos.new(); atmos.process_mode = PROCESS_MODE_PAUSABLE; G.atmos = atmos; add_child(atmos)
 	var cl := CanvasLayer.new(); cl.layer = 1; add_child(cl); post = ColorRect.new(); post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; post.material = DB.sm("post"); cl.add_child(post); atmos.post = post
 	title_cam = Camera3D.new(); title_cam.far = 9000.0; title_cam.near = 0.1; title_cam.fov = 58.0; title_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(title_cam)
 	_title_cam(0.0); title_cam.make_current(); world.cam = title_cam; world.focus = title_cam.global_position; atmos.setup(world)
-	fac = Factory.new(); G.fac = fac; add_child(fac); fac.setup(); marks.setup(); fauna = Fauna.new(); add_child(fauna)
-	var st: Node = load("res://scripts/story.gd").new(); G.story = st; add_child(st)
+	fac = Factory.new(); fac.process_mode = PROCESS_MODE_PAUSABLE; G.fac = fac; add_child(fac); fac.setup(); marks.setup(); fauna = Fauna.new(); fauna.process_mode = PROCESS_MODE_PAUSABLE; add_child(fauna)
+	var st: Node = load("res://scripts/story.gd").new(); G.story = st; st.process_mode = PROCESS_MODE_PAUSABLE; add_child(st)
 	ui.loading(0.88, "Listening"); ui.build(); quality(); G.settings_changed.connect(func(): apply_window(); quality())
 	await _settle(26.0, 0.88)
 	loaded = true
@@ -67,19 +67,19 @@ func _refade() -> void: await _settle(9.0, 1.0); if titling: G.ui.fade(0.0, 2.0)
 # ---------------------------------------------------------------- starting
 func _begin(p: Vector3, y: float) -> void:
 	titling = false; world.cam = null
-	if player == null: player = Player.new(); G.player = player; add_child(player); builder = Builder.new(); add_child(builder)
+	if player == null: player = Player.new(); player.process_mode = PROCESS_MODE_PAUSABLE; G.player = player; add_child(player); builder = Builder.new(); builder.process_mode = PROCESS_MODE_PAUSABLE; add_child(builder)
 	player.dead = false; player.over = false; player.weapon = G.equip.weapon; player.spawn(p, y); world.cam = player.cam; world.focus = p; player.cam.global_position = p + Vector3.UP * 1.6; player.cam.make_current(); player.cam.fov = G.set_.fov; atmos.running = true
 	G.ui.loading(0.3, "Finding the ground"); await _settle(24.0, 0.3)
 	var gy := maxf(world.h(p.x, p.z), world.water_level(p.x, p.z)); if p.y < gy + 0.2 or G.new_game: p.y = gy + 0.3; player.spawn(p, y)
 	G.apply_perks()
 func new_game(o: Dictionary) -> void:
-	wipe(); G.reset(); G.opts.merge(o, true); G.slot = "save_" + str(int(Time.get_unix_time_from_system())); atmos.day = 0.29; atmos.storm = 0.0; atmos.storm_to = 0.0; atmos.cur = {}
+	wipe(); G.reset(); _marks(); world.seen_reset(); G.opts.merge(o, true); G.slot = "save_" + str(int(Time.get_unix_time_from_system())); atmos.day = 0.29; atmos.storm = 0.0; atmos.storm_to = 0.0; atmos.cur = {}
 	var p := SPAWN; p.y = world.h(p.x, p.z) + 0.3
 	await _begin(p, 2.35); playing = true; G.new_game = true; G.ui.enter_game(); G.audio.scene("game"); G.story.start(true)
 func load_game(id: String) -> bool:
 	var d := G.read_save(id)
 	if d.is_empty(): G.ui.warn("That save could not be read"); return false
-	wipe(); G.reset(); G.apply_save(d); var m: Dictionary = d.main; atmos.day = m.day; atmos.cur = {}; world.removed = m.get("removed", {}); fac.load_state(d.fac)
+	wipe(); G.reset(); G.apply_save(d); _marks(); world.seen_reset(d.main.get("seen", "")); var m: Dictionary = d.main; atmos.day = m.day; atmos.cur = {}; world.removed = m.get("removed", {}); fac.load_state(d.fac)
 	for s in m.get("skim", []): _add_skimmer(_v(s))
 	for q in m.get("drops", []): drop_items(_v(q[0]), q[1], int(q[2]), q[3])
 	for q in m.get("clear", []): world.k.add_clear(q[0], q[1], q[2])
@@ -94,15 +94,16 @@ func wipe() -> void:
 	for s in skimmers: s.queue_free()
 	for d in drops: if is_instance_valid(d.n): d.n.queue_free()
 	for m in marks.get_children(): if m is Area3D: m.queue_free()
-	remove_child(marks); marks.queue_free(); marks = Marks.new(); marks.load_data(); add_child(marks); marks.setup()
 	skimmers = []; drops = []; world.removed = {}
 	if player: player.ride = null; player.tube = {}; player._cs.disabled = false; builder.cancel()
-	fac.queue_free(); fac = Factory.new(); G.fac = fac; add_child(fac); fac.setup()
+	fac.queue_free(); fac = Factory.new(); fac.process_mode = PROCESS_MODE_PAUSABLE; G.fac = fac; add_child(fac); fac.setup()
+func _marks() -> void: remove_child(marks); marks.queue_free(); marks = Marks.new(); marks.process_mode = PROCESS_MODE_PAUSABLE; marks.load_data(); add_child(marks); marks.setup()
 func to_title() -> void: get_tree().paused = false; wipe(); G.ui.close_all(); title()
 func save_state() -> Dictionary:
-	var p := player.global_position; var a := func(v): return [snappedf(v.x, 0.01), snappedf(v.y, 0.01), snappedf(v.z, 0.01)]; var cl := []
+	var p := player.global_position; var a := func(v): return [snappedf(v.x, 0.01), snappedf(v.y, 0.01), snappedf(v.z, 0.01)]
+	var cl := []
 	for id in fac.nodes: var n = fac.nodes[id]; if not n.has("pts"): var s = DB.builds[n.b].size; cl.append([n.root.position.x, n.root.position.z, maxf(s[0], s[1]) * 0.62])
-	return {"pos": a.call(p), "yaw": player.yaw, "day": atmos.day, "removed": world.removed, "skim": skimmers.map(func(s): return a.call(s.global_position)), "drops": drops.filter(func(d): return is_instance_valid(d.n)).map(func(d): return [a.call(d.n.global_position), d.i, d.c, d.auto]), "clear": cl}
+	return {"pos": a.call(p), "yaw": player.yaw, "day": atmos.day, "removed": world.removed, "skim": skimmers.map(func(s): return a.call(s.global_position)), "drops": drops.filter(func(d): return is_instance_valid(d.n)).map(func(d): return [a.call(d.n.global_position), d.i, d.c, d.auto]), "clear": cl, "seen": world.seen_save()}
 
 # ---------------------------------------------------------------- dying
 func die() -> void:

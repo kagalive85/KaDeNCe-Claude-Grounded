@@ -255,3 +255,24 @@ func liquid_at(x: float, z: float) -> String:
 		if Vector2(x - l.x, z - l.z).length() < l.r * 1.45 and h(x, z) < l.level: return l.kind
 	return "water" if h(x, z) < 0.0 else ""
 func ready_ratio() -> float: return 1.0 if pending <= 0 else clampf(1.0 - pending / 60.0, 0.0, 0.98)
+
+# ---------------------------------------------------------------- what you have seen, for the chart
+var seen_img: Image
+var _seen_tex: ImageTexture
+var _seen_t := 0.0
+func seen_reset(b64 := "") -> void:
+	seen_img = Image.create(128, 128, false, Image.FORMAT_L8)
+	if b64 != "":
+		var b := Marshalls.base64_to_raw(b64).decompress(128 * 128, FileAccess.COMPRESSION_ZSTD)
+		if b.size() == 128 * 128: seen_img = Image.create_from_data(128, 128, false, Image.FORMAT_L8, b)
+func seen_save() -> String: return Marshalls.raw_to_base64(seen_img.get_data().compress(FileAccess.COMPRESSION_ZSTD)) if seen_img else ""
+func reveal(x: float, z: float, r: float) -> void:
+	if seen_img == null: seen_reset()
+	var c := Vector2(x, z) / 64.0 + Vector2(64, 64); var q := r / 64.0
+	for j in range(maxi(0, int(c.y - q)), mini(127, int(c.y + q)) + 1):
+		for i in range(maxi(0, int(c.x - q)), mini(127, int(c.x + q)) + 1):
+			var d := Vector2(i + 0.5, j + 0.5).distance_to(c) / q
+			if d < 1.0: var v := clampf((1.0 - d) * 2.4, 0.0, 1.0); if v > seen_img.get_pixel(i, j).r: seen_img.set_pixel(i, j, Color(v, v, v))
+func seen_tex() -> Texture2D:
+	if seen_img == null: seen_reset()
+	_seen_tex = ImageTexture.create_from_image(seen_img); return _seen_tex

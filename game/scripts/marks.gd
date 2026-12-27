@@ -60,7 +60,7 @@ func _process(dt: float) -> void:
 func _spawn(s: Dictionary) -> void:
 	var m: Mesh = DB.meshes[s.m]; var y := G.world.h(s.x, s.z); var n: Node3D
 	if s.t == "prop":
-		var ext := minf(m.get_aabb().size.x, 16.0) * 0.3 * s.s; for q in [Vector2(ext, 0), Vector2(-ext, 0), Vector2(0, ext), Vector2(0, -ext)]: y = minf(y, G.world.h(s.x + q.x, s.z + q.y) + 0.35)
+		var ext = minf(m.get_aabb().size.x, 16.0) * 0.3 * s.s; for q in [Vector2(ext, 0), Vector2(-ext, 0), Vector2(0, ext), Vector2(0, -ext)]: y = minf(y, G.world.h(s.x + q.x, s.z + q.y) + 0.35)
 		n = StaticBody3D.new(); n.collision_layer = 1; n.collision_mask = 0; n.set_meta("ruin", s.m)
 		if not _shapes.has(s.m): _shapes[s.m] = m.create_trimesh_shape()
 		var cs := CollisionShape3D.new(); cs.shape = _shapes[s.m]; cs.scale = Vector3.ONE * s.s; n.add_child(cs)

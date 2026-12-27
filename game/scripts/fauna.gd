@@ -141,7 +141,7 @@ class Beast extends Node3D:
 			elif k.begins_with("shin"): var i := int(k.substr(4)); var o := (0.0 if (i + i / 2) % 2 == 0 else PI); p.rotation.x = -maxf(0.0, cos(ph + o)) * amp * 1.2
 			elif k.begins_with("tail"): p.rotation.y = sin(t * 1.7) * 0.3; p.rotation.x = sin(t * 1.1) * 0.12
 			elif k == "head":
-				var l := global_transform.affine_inverse() * (G.player.global_position + Vector3.UP * 1.4) - body.position; var see := dist < 24.0 and l.z > 0.0
+				var l = global_transform.affine_inverse() * (G.player.global_position + Vector3.UP * 1.4) - body.position; var see = dist < 24.0 and l.z > 0.0
 				p.rotation.y = lerp_angle(p.rotation.y, clampf(atan2(l.x, l.z), -0.8, 0.8) if see else sin(t * 0.5) * 0.4, dt * 4.0); p.rotation.x = lerpf(p.rotation.x, (0.35 + 0.2 * sin(t * 0.9) if mood == "graze" and hs < 0.4 else -atk * 0.7 * sin(atk * PI)), dt * 6.0)
 			elif k.begins_with("arm"): var s := 1.0 if k.ends_with("0") else -1.0; p.rotation.x = sin(ph * 0.5 + s) * 0.3 * amp - sin(atk * PI) * 1.9; p.rotation.z = s * 0.15
 			elif k.begins_with("fore"): p.rotation.x = -0.3 - sin(atk * PI) * 0.6

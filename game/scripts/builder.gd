@@ -145,7 +145,7 @@ func _check(pos: Vector3, y: float, flat: bool) -> Dictionary:
 	var sx: float = d.size[0] * 0.5; var sz: float = d.size[1] * 0.5
 	if not flat:
 		var b := Basis(Vector3.UP, y); var lo := 1e9; var hi := -1e9
-		for q in [Vector3.ZERO, Vector3(-sx, 0, -sz), Vector3(sx, 0, -sz), Vector3(-sx, 0, sz), Vector3(sx, 0, sz)]: var w := pos + b * (q * 0.85); var h := G.world.h(w.x, w.z); lo = minf(lo, h); hi = maxf(hi, h)
+		for q in [Vector3.ZERO, Vector3(-sx, 0, -sz), Vector3(sx, 0, -sz), Vector3(-sx, 0, sz), Vector3(sx, 0, sz)]: var w = pos + b * (q * 0.85); var h := G.world.h(w.x, w.z); lo = minf(lo, h); hi = maxf(hi, h)
 		if sx > 1.2: pos.y = lerpf(lo, hi, 0.75); t.pos = pos
 		if hi - lo > 1.3 + sx * 0.18 and sx > 1.2: t.ok = false; why = "Too steep. Lay a floor first"
 		if G.world.water_level(pos.x, pos.z) > pos.y + 0.6: t.ok = false; why = "Under water"
@@ -253,7 +253,10 @@ func commit(t: Dictionary, quiet := false) -> int:
 		for c in fac.sim.contents(t.split): G.give_or_drop(c[0], int(c[1]))
 		fac.sim.remove(t.split); n.root.queue_free(); fac.nodes.erase(t.split)
 		id = fac.add(sel, t.pos, t.yaw); var pin := 0; var pout := 1; var i2 := 0
-		for q in d.ports: if q.n[2] > 0.5: pin = i2 elif q.n[2] < -0.5: pout = i2; i2 += 1
+		for q in d.ports:
+			if q.n[2] > 0.5: pin = i2
+			elif q.n[2] < -0.5: pout = i2
+			i2 += 1
 		if a.size() > 1: fac.add_path(pb, src, sp, id, pin, a)
 		if b.size() > 1: fac.add_path(pb, id, pout, dst, dp, b)
 	else:

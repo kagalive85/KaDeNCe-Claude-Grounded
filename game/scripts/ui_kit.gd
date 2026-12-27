@@ -33,8 +33,11 @@ static func lbl(t: String, s := 20, c := BONE, f := "body", al := 0) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", font(f)); l.add_theme_font_size_override("font_size", s); l.add_theme_color_override("font_color", c); l.horizontal_alignment = al; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
 static func para(t: String, s := 19, c := MUTE, w := 0.0, f := "body") -> Label: var l := lbl(t, s, c, f); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w; l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; return l
 static func shadow(l: Label, k := 0.8) -> Label: l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, k)); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 6); return l
-static func v(sep := 8, kids := []) -> VBoxContainer: var b := VBoxContainer.new(); b.add_theme_constant_override("separation", sep); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; for k in kids: b.add_child(k); return b
-static func hb(sep := 8, kids := []) -> HBoxContainer: var b := HBoxContainer.new(); b.add_theme_constant_override("separation", sep); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; for k in kids: b.add_child(k); return b
+static func _kids(b: Node, kids: Array) -> Node:
+	for k in kids: b.add_child(k)
+	return b
+static func v(sep := 8, kids := []) -> VBoxContainer: var b := VBoxContainer.new(); b.add_theme_constant_override("separation", sep); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; return _kids(b, kids)
+static func hb(sep := 8, kids := []) -> HBoxContainer: var b := HBoxContainer.new(); b.add_theme_constant_override("separation", sep); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; return _kids(b, kids)
 static func grid(n: int, g := 6) -> GridContainer: var b := GridContainer.new(); b.columns = n; b.add_theme_constant_override("h_separation", g); b.add_theme_constant_override("v_separation", g); return b
 static func flow(g := 6) -> HFlowContainer: var b := HFlowContainer.new(); b.add_theme_constant_override("h_separation", g); b.add_theme_constant_override("v_separation", g); return b
 static func gap(w := 0.0, h := 0.0) -> Control: var c := Control.new(); c.custom_minimum_size = Vector2(w, h); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
@@ -49,7 +52,8 @@ static func num(n: float) -> String: return ("%.1f" % n if n < 10.0 and absf(n -
 static func time(s: float) -> String: return "%d:%02d" % [int(s) / 60, int(s) % 60] if s < 3600 else "%d h %02d m" % [int(s) / 3600, (int(s) / 60) % 60]
 
 class Icon extends Control:
-	var id := "": set(x): id = x; queue_redraw()
+	var id := "":
+		set(x): id = x; queue_redraw()
 	var dim := 1.0
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	func _draw() -> void:
@@ -67,9 +71,13 @@ class Glass extends PanelContainer:
 
 class Btn extends Control:
 	signal pressed
-	var text := "": set(x): text = x; _fit(); queue_redraw()
-	var fs := 21; var on := false: set(x): on = x; queue_redraw()
-	var off := false: set(x): off = x; queue_redraw()
+	var text := "":
+		set(x): text = x; _fit(); queue_redraw()
+	var fs := 21
+	var on := false:
+		set(x): on = x; queue_redraw()
+	var off := false:
+		set(x): off = x; queue_redraw()
 	var icon_id := ""; var al := 1; var hv := 0.0; var sub := ""; var col := UI.AMBER; var quiet := false; var fnt := "bold"; var pad := 18.0; var tag := ""
 	func _init(t := "", s := 21, cb = null) -> void: fs = s; text = t; mouse_filter = Control.MOUSE_FILTER_STOP; focus_mode = Control.FOCUS_NONE; if cb is Callable: pressed.connect(cb)
 	func _fit() -> void: var w := UI.font(fnt).get_string_size(text, 0, -1, fs).x + pad * 2.0 + (fs * 1.8 if icon_id != "" else 0.0); custom_minimum_size = Vector2(maxf(custom_minimum_size.x, w), maxf(custom_minimum_size.y, fs * 1.95))
@@ -94,10 +102,16 @@ class Btn extends Control:
 
 class Slot extends Control:
 	signal click(b: int, shift: bool)
-	var id := "": set(x): id = x; queue_redraw()
-	var n := -1: set(x): n = x; queue_redraw()
-	var need := -1; var hv := 0.0; var sel := false: set(x): sel = x; queue_redraw()
-	var prog := -1.0: set(x): prog = x; queue_redraw()
+	var id := "":
+		set(x): id = x; queue_redraw()
+	var n := -1:
+		set(x): n = x; queue_redraw()
+	var need := -1
+	var hv := 0.0
+	var sel := false:
+		set(x): sel = x; queue_redraw()
+	var prog := -1.0:
+		set(x): prog = x; queue_redraw()
 	var key := ""; var dim := false; var tip := ""; var lock := false
 	func _init(s := 66.0, i := "", k := -1) -> void: custom_minimum_size = Vector2(s, s); id = i; n = k; texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; mouse_exited.connect(func(): G.ui.tip(null)); mouse_entered.connect(func(): if id != "" or tip != "": G.ui.tip(self))
 	func _process(dt: float) -> void: var t := 1.0 if get_global_rect().has_point(get_global_mouse_position()) and is_visible_in_tree() else 0.0; if absf(hv - t) > 0.01: hv = lerpf(hv, t, 1.0 - exp(-dt * 18.0)); queue_redraw()
@@ -117,17 +131,24 @@ class Slot extends Control:
 class Dial extends Control:
 	## Turn it like a metronome's weight.
 	signal changed(v: float)
-	var lo := 40.0; var hi := 160.0; var val := 120.0: set(x): val = x; queue_redraw()
+	var lo := 40.0
+	var hi := 160.0
+	var val := 120.0:
+		set(x): val = x; queue_redraw()
 	var unit := "bpm"; var drag := false; var title := "Tempo"; var snap := 1.0; var cons := 0.0
 	func _init(s := 190.0) -> void: custom_minimum_size = Vector2(s, s)
 	func _ang(v: float) -> float: return deg_to_rad(135.0 + 270.0 * inverse_lerp(lo, hi, v))
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton:
-			if e.button_index == 1: drag = e.pressed; if drag: _set(e.position)
+			if e.button_index == 1: drag = e.pressed; if drag: _turn(e.position)
 			elif e.pressed and e.button_index in [4, 5]: val = clampf(val + (snap if e.button_index == 4 else -snap) * (5.0 if not e.shift_pressed else 1.0), lo, hi); changed.emit(val); G.audio.ui("tick")
 			accept_event()
-		elif e is InputEventMouseMotion and drag: _set(e.position)
-	func _set(p: Vector2) -> void: var a := rad_to_deg((p - size * 0.5).angle()); a = fposmod(a - 135.0, 360.0); if a > 315.0: a = 0.0; var nv := snappedf(lerpf(lo, hi, clampf(a / 270.0, 0, 1)), snap); if nv != val: val = nv; changed.emit(val); G.audio.ui("tick")
+		elif e is InputEventMouseMotion and drag: _turn(e.position)
+	func _turn(p: Vector2) -> void:
+		var a := fposmod(rad_to_deg((p - size * 0.5).angle()) - 135.0, 360.0)
+		if a > 315.0: a = 0.0
+		var nv := snappedf(lerpf(lo, hi, clampf(a / 270.0, 0, 1)), snap)
+		if nv != val: val = nv; changed.emit(val); G.audio.ui("tick")
 	func _process(_d: float) -> void: queue_redraw()
 	func _draw() -> void:
 		var o := size * 0.5; var r := size.x * 0.44; var b := exp(-fposmod(G.atmos.beat, 1.0) * 3.0)
@@ -147,7 +168,8 @@ class Wave extends Control:
 		draw_polyline(p, Color(UI.MUTE.lerp(col, k), 0.35 + 0.6 * k), 2.0, true)
 
 class Bar extends Control:
-	var val := 0.0: set(x): val = x; queue_redraw()
+	var val := 0.0:
+		set(x): val = x; queue_redraw()
 	var col := UI.AMBER; var bg := 0.10
 	func _init(w := 200.0, h := 6.0, c := UI.AMBER) -> void: custom_minimum_size = Vector2(w, h); col = c; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color(UI.BONE, bg)); draw_rect(Rect2(0, 0, size.x * clampf(val, 0, 1), size.y), col)

@@ -73,7 +73,7 @@ func _watch() -> void:
 	var s: Dictionary = G.main.marks.site_near(p)
 	if not s.is_empty() and s.id != "pod" and not G.flags.has("site:" + s.id) and not s.id.begins_with("arch_"):
 		G.flags["site:" + s.id] = true; G.ui.intertitle(s.name, DB.BIOMES[int(s.b)]); G.audio.ui("discover")
-		if s.id == "fermata" and once("cut:fermata"): await cut("fermata"); G.ui.intertitle("Recapitulation", "Act IV") if false else null
+		if s.id == "fermata" and once("cut:fermata"): await cut("fermata")
 		G.event.emit("site:" + s.id); G.progress_changed.emit()
 	var night: bool = G.atmos.day < 0.22 or G.atmos.day > 0.79
 	if night and not _was_night and G.play_time > 120.0: on("night1")

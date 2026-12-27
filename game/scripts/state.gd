@@ -210,6 +210,7 @@ func known_builds(cat: String) -> Array:
 	var o := []
 	for b in DB.builds: if (cat == "" or DB.builds[b].cat == cat) and (has("b:" + b) or opts.get("all", false)): o.append(b)
 	return o
+func paint_ok(b: String) -> bool: return DB.builds[b].cat in ["production", "extraction", "power", "logistics", "special"]
 func recipe_known(r: String) -> bool: return has("r:" + r) or opts.get("all", false)
 
 var _tick := 0.0
