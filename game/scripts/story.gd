@@ -216,15 +216,20 @@ func _v(a) -> Vector3: return Vector3(a[0], a[1], a[2])
 var _env0: Environment
 var _parts := {}
 func _mi(m: Mesh, p: Vector3, s := 1.0) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = m; i.position = p; i.scale = Vector3.ONE * s; i.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; i.set_instance_shader_parameter("st", Vector4(0, 1, 1, 1)); i.set_instance_shader_parameter("paint", Color("c8b48a")); stage.add_child(i); return i
+func _trail() -> void:
+	## Re-entry: a long tail of light behind the falling pod.
+	var cy := CylinderMesh.new(); cy.top_radius = 1.5; cy.bottom_radius = 15.0; cy.height = 320.0; cy.radial_segments = 32; cy.rings = 12; cy.cap_top = false; cy.cap_bottom = false
+	var h := Node3D.new(); stage.add_child(h); var m := MeshInstance3D.new(); m.mesh = cy; m.material_override = DB.sm("trail"); m.position = Vector3(3, 146, 0); h.add_child(m); h.rotation = Vector3(-0.24, 0, 0.06)
+	var l := OmniLight3D.new(); l.light_color = Color("ff9a50"); l.light_energy = 16.0; l.omni_range = 60.0; h.add_child(l); _parts["trail"] = h
 func _stage(s: Dictionary, o: Vector3) -> void:
 	stage = Node3D.new(); G.main.add_child(stage); stage.global_position = o; stage.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _parts = {}
 	if s.at == "orbit":
-		_env0 = G.atmos.we.environment; var e := Environment.new(); e.background_mode = Environment.BG_SKY; var sk := Sky.new(); sk.sky_material = DB.sm("space"); e.sky = sk; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("1a2838"); e.ambient_light_energy = 0.5; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.glow_enabled = true; e.glow_intensity = 0.9; e.glow_bloom = 0.06; G.atmos.we.environment = e; G.atmos.space = true; G.world.visible = false; G.main.marks.visible = false
+		_env0 = G.atmos.we.environment; var e := Environment.new(); e.background_mode = Environment.BG_SKY; var sk := Sky.new(); sk.sky_material = DB.sm("space", {"giant_r": 0.17 if s.fx in ["planet", "fall", "metronome"] else 0.0}); e.sky = sk; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("1a2838"); e.ambient_light_energy = 0.5; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.glow_enabled = true; e.glow_intensity = 0.9; e.glow_bloom = 0.06; G.atmos.we.environment = e; G.atmos.space = true; G.world.visible = false; G.main.marks.visible = false
 		G.atmos.sun.look_at_from_position(Vector3.ZERO, Vector3(-0.7, -0.25, 0.35)); G.atmos.sun.light_energy = 3.0; G.atmos.sun.visible = true
 		var sp := SphereMesh.new(); sp.radius = 1500.0; sp.height = 3000.0; sp.radial_segments = 128; sp.rings = 64; var pm := DB.sm("planet", {"earth": 1.0 if s.fx in ["earth", "earthspin"] else 0.0})
 		if s.fx in ["planet", "fall", "metronome", "rows"]: var pl := _mi(sp, Vector3(0, -1720, -300)); pl.material_override = pm; _parts["planet"] = pl
 		if s.fx in ["earth", "earthspin"]: var pl := _mi(sp, Vector3(0, 0, -5200)); pl.material_override = pm; _parts["planet"] = pl
-		if s.fx == "fall": _parts["pod"] = _mi(DB.meshes.wreck_pod, Vector3(0, 0, 0), 4.0)
+		if s.fx == "fall": _parts["pod"] = _mi(DB.meshes.wreck_pod, Vector3(0, 0, 0), 5.0); _trail()
 		if s.fx in ["rows", "earth", "earthspin"]:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = DB.meshes.metronome; mm.instance_count = 720; var i := 0
 			for z in 40: for x in 18: mm.set_instance_transform(i, Transform3D(Basis(), Vector3((x - 8.5) * 86.0, -40.0, -z * 130.0 + 200.0))); i += 1
@@ -245,7 +250,7 @@ func _fx(s: Dictionary, t: float, d: float, mat: ShaderMaterial) -> void:
 	var k := t / d
 	match s.fx:
 		"planet", "metronome", "rows": if _parts.has("planet"): _parts.planet.rotation.y = t * 0.01
-		"fall": _parts.pod.position = Vector3(0, 60, 0).lerp(Vector3(-30, -420, -120), k * k); _parts.pod.rotation = Vector3(t * 0.3, t * 0.2, 0)
+		"fall": _parts.pod.position = Vector3(0, 60, 0).lerp(Vector3(-30, -420, -120), k * k); _parts.pod.rotation = Vector3(t * 0.3, t * 0.2, 0); _parts.trail.position = _parts.pod.position; G.main.title_cam.look_at(stage.to_global(_parts.pod.position + Vector3(14, 26, 0)))
 		"impact": mat.set_shader_parameter("dream", maxf(0.0, 1.0 - t)); G.main.title_cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0) * maxf(0.0, 1.2 - t) * 0.6
 		"rise": _parts.load.position.y = 5.0 + 60.0 * k * k; _parts.load.rotation.y = t
 		"launch": _parts.load.position.y = 5.0 + 900.0 * pow(maxf(0.0, k * 1.2 - 0.2), 3.0); _parts.load.rotation.y = t * 3.0

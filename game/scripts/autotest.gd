@@ -257,3 +257,24 @@ func s_views() -> void:
 		var a := v.split(","); var p := Vector3(float(a[0]), 0, float(a[1])); p.y = G.world.h(p.x, p.z) + float(a[2]); await tp(p); main.atmos.running = false; main.atmos.day = float(a[5]); main.atmos.cur = {}
 		for i in 40: await get_tree().process_frame; if G.world.pending <= 0 and i > 8: break
 		var c := Camera3D.new(); add_child(c); c.fov = 74; c.far = 9000; c.global_position = p; c.rotation = Vector3(deg_to_rad(float(a[4])), deg_to_rad(float(a[3])), 0); c.make_current(); await pic(a[6]); c.queue_free(); G.player.cam.make_current()
+func s_stills() -> void:
+	## CUTS="intro:0:0.5;..." one frame out of a cutscene shot
+	main.load_game("shots"); await wait(1.5); G.ui.l_hud.visible = false
+	if G.fac.of("plumb").is_empty(): G.fac.add("plumb", Vector3(180, G.world.h(180, 1380), 1380), 0.4)
+	for q in OS.get_environment("CUTS").split(";"):
+		var a := q.split(":"); var s: Dictionary = G.story.S.cuts[a[0]][int(a[1])]; var k := float(a[2]); var o: Vector3 = G.story._anchor(s.at); var c: Camera3D = main.title_cam
+		G.story._stage(s, o); var p: Vector3 = o + G.story._v(s.a).lerp(G.story._v(s.b), k); if s.at != "orbit": p.y = maxf(p.y, G.world.h(p.x, p.z) + 1.6)
+		c.make_current(); G.world.cam = c; main.world.focus = p; main.atmos.running = false; c.fov = 50.0; c.global_position = p; c.look_at(o + G.story._v(s.look))
+		if s.at != "orbit":
+			for i in 60: await get_tree().process_frame; if G.world.pending <= 0 and i > 8: break
+		c.look_at(o + G.story._v(s.look)); G.story._fx(s, s.dur * k, s.dur, main.post.material); await pic("a_%s%s" % [a[0], a[1]]); G.story._unstage(main.post.material)
+func s_zoo() -> void:
+	## ZOO="warden,skein,..." a portrait of each at home
+	main.load_game("shots"); await wait(1.5); G.ui.l_hud.visible = false; G.opts.passive = true; G.phase = 3; main.atmos.running = false
+	for sp in OS.get_environment("ZOO").split(","):
+		for i in main.marks.data.nests.size():
+			var n = main.marks.data.nests[i]; if n.sp != sp: continue
+			main.atmos.day = 0.36; main.atmos.cur = {}; await tp(Vector3(n.x + 14, 0, n.z)); await wait(3.0); var k: Array = main.fauna.beasts.filter(func(b): return is_instance_valid(b) and b.sp == sp)
+			if k.is_empty(): print("   no ", sp); break
+			var b: Node3D = k[0]; var sz: float = b.get_meta("size", 0.0); if sz <= 0.0: sz = {"warden": 9.0, "unstrung": 11.0, "lanternback": 5.0, "rimewalker": 4.0, "skein": 2.5}.get(sp, 2.2)
+			var c := Camera3D.new(); add_child(c); c.fov = 52; c.far = 6000; var f := b.global_basis.z; var at := b.global_position + (f * 1.5 + b.global_basis.x).normalized() * sz * 1.7; at.y = maxf(b.global_position.y + sz * 0.6, G.world.h(at.x, at.z) + 2.1); c.global_position = at; c.look_at(b.global_position + Vector3.UP * sz * 0.35); c.make_current(); get_tree().paused = true; await pic("a_" + sp); get_tree().paused = false; c.queue_free(); G.player.cam.make_current(); break

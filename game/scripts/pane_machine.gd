@@ -33,17 +33,17 @@ func _left() -> void:
 	match k:
 		"machine": (_recipes() if picking or inf().get("recipe", "") == "" else _machine())
 		"miner", "pump", "well": _work_head(); _miner(); _tempo()
-		"gen", "geo": _work_head(); _gen(); (_tempo() if k == "gen" else null)
+		"gen", "geo": _work_head(); _gen(); (_tempo() if k == "gen" else null); _grid()
 		"container", "depot": _store()
 		"platform", "fplatform": _store(); _unload()
 		"tank": _tank()
 		"splitter", "smart": _split()
 		"drone": _drone()
-		"station": _station()
-		"battery": _battery()
-		"conductor": _conductor()
-		"mast": _mast()
-		"sink": _sink()
+		"station": _station(); _grid()
+		"battery": _battery(); _grid()
+		"conductor": _conductor(); _grid()
+		"mast": _mast(); _grid()
+		"sink": _sink(); _made()
 		"sign": _sign()
 		_: L.add_child(UI.para(DB.builds[b].desc, 24, UI.MUTE, 760, "lore")); _power_line()
 	beat()
@@ -90,6 +90,17 @@ func _gen() -> void:
 		var z := inf(); UI.clear(f); UI.clear(l); for s in z.get("fuel", []): if s[1] > 0: var q := UI.Slot.new(78, s[0], int(s[1])); q.click.connect(func(_b, _s): _take(s[0], 9999)); f.add_child(q)
 		if k == "gen" and z.get("fuel", []).filter(func(s): return s[1] > 0).is_empty(): f.add_child(UI.lbl("No fuel. Click fuel in your pockets, or belt it in.", 18, UI.AMBER))
 		l.add_child(UI.lbl("Can make %s MW" % UI.num(-DB.builds[b].power * z.get("speed", 1.0)), 20)); l.add_child(UI.lbl("Grid uses %s of %s MW" % [UI.num(z.get("demand", 0.0)), UI.num(z.get("cap", 0.0))], 18, UI.MUTE)); if b in ["steamer", "pile", "dynamo"]: l.add_child(UI.lbl("Water %d" % int(z.get("water", 0.0)), 18, UI.MUTE if z.get("water", 0.0) > 1.0 else UI.RED)); if z.get("waste", 0) > 0: l.add_child(UI.lbl("Husk waiting: %d" % int(z.waste), 18, UI.AMBER)))
+func _grid() -> void:
+	## Four minutes of the whole factory's power: what it could make, what it wanted.
+	var g := UI.Graph.new(780, 170); g.size_flags_horizontal = SIZE_EXPAND_FILL; L.add_child(UI.gap(0, 6)); L.add_child(UI.hb(18, [section("Power, last four minutes", 18), UI.lbl("Capacity", 16, UI.DIM), UI.lbl("Wanted", 16, UI.AMBER), UI.lbl("Supplied", 16, UI.TEAL)])); L.add_child(g)
+	live.append(func():
+		var h: Array = G.ui.grid_hist; g.series = [[h[2], UI.DIM], [h[1], UI.AMBER], [h[0], UI.TEAL]]; g.queue_redraw())
+func _made() -> void:
+	L.add_child(UI.gap(0, 6)); L.add_child(section("What the factory makes, a minute", 18)); var f := UI.v(5); L.add_child(UI.fill(UI.scroll(f)))
+	live.append(func():
+		UI.clear(f); var r: Array = G.fac.sim.rates().filter(func(q): return q[1] > 0.05); r.sort_custom(func(a, b): return a[1] > b[1])
+		if r.is_empty(): f.add_child(UI.lbl("Nothing yet", 19, UI.DIM))
+		for q in r.slice(0, 24): f.add_child(UI.hb(10, [UI.icon(q[0], 30), UI.grow(UI.lbl(DB.item_name(q[0]), 18)), UI.lbl(UI.num(q[1]), 17, UI.TEAL, "mono")])))
 func _power_line() -> void: var l := UI.lbl("", 20); L.add_child(l); live.append(func(): var z := inf(); l.text = "Grid uses %s of %s MW" % [UI.num(z.get("demand", 0.0)), UI.num(z.get("cap", 0.0))] if z.has("cap") else "Not on a grid"; l.add_theme_color_override("font_color", UI.RED if z.get("sat", 1.0) < 0.99 else UI.BONE))
 
 # ---------------------------------------------------------------- holding
@@ -127,7 +138,7 @@ func _drone() -> void:
 func _station() -> void:
 	var e := _name(inf().get("name", "")); L.add_child(UI.hb(12, [UI.lbl("Station name", 19, UI.MUTE), e])); L.add_child(UI.para("Put Freight Platforms in line behind it, one for each car. Trains stop with the locomotive on this piece.", 19, UI.MUTE, 760)); L.add_child(section("Trains")); for t in G.fac.sim.trains(): L.add_child(UI.Btn.new(t.name, 19, func(): G.ui.open_train(t.id)))
 	_power_line()
-func _battery() -> void: var l := UI.lbl("", 24, UI.BONE, "bold"); var br := UI.Bar.new(460, 14, UI.TEAL); L.add_child(l); L.add_child(br); L.add_child(UI.para("Fills when the grid has power to spare, and gives it back when it hasn't.", 21, UI.MUTE, 700, "lore")); live.append(func(): var z := inf(); l.text = "%s of %s MW minutes" % [UI.num(z.get("charge", 0.0)), UI.num(z.get("charge_cap", 0.0))]; br.val = z.get("charge", 0.0) / maxf(z.get("charge_cap", 1.0), 1.0)); _power_line()
+func _battery() -> void: var l := UI.lbl("", 24, UI.BONE, "bold"); var br := UI.Bar.new(460, 14, UI.TEAL); L.add_child(l); L.add_child(br); L.add_child(UI.para("Fills when the grid has power to spare, and gives it back when it hasn't.", 21, UI.MUTE, 700, "lore")); live.append(func(): var z := inf(); l.text = "%s of %s MW minutes" % [UI.num(z.get("charge", 0.0) / 60.0), UI.num(z.get("charge_cap", 0.0) / 60.0)]; br.val = z.get("charge", 0.0) / maxf(z.get("charge_cap", 1.0), 1.0)); _power_line()
 func _conductor() -> void:
 	var w := UI.Wave.new(780, 120); L.add_child(w); var l := UI.lbl("", 24, UI.BONE, "bold"); var l2 := UI.lbl("", 19, UI.MUTE); L.add_child(l); L.add_child(l2); var br := UI.Bar.new(520, 6, UI.TEAL); L.add_child(br); L.add_child(UI.para("Hears every machine within %d m. Machines keep time when they never stop and their neighbours run at related tempos. Every one that does adds to the next Overtone." % int(DB.builds[b].param), 21, UI.MUTE, 760, "lore")); _power_line()
 	live.append(func(): var z := inf(); var s: float = z.get("score", 0.0); w.k = clampf(s / 12.0, 0, 1); l.text = "%s machines' worth of cadence" % UI.num(s); l2.text = "Next Overtone %d%%. You have %d." % [int(G.overtone_acc / G.overtone_goal * 100), G.overtones]; br.val = G.overtone_acc / G.overtone_goal)

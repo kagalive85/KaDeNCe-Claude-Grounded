@@ -143,7 +143,7 @@ func hide_mat(sp: String, m: String) -> Material:
 			"lampeye": return sm("hide", {"ca": C("fff0c0"), "cb": C("fff0c0"), "belly": C("fff0c0"), "glow": C("ffd890"), "glow_k": 14.0, "spots": 0.0, "bump": 0.0})
 			"eye": return sm("hide", {"ca": C("08080a"), "cb": C("08080a"), "belly": C("08080a"), "rough": 0.04, "bump": 0.0, "spots": 0.0, "irid_k": 0.3})
 			"eyeshine": return sm("hide", {"ca": C("ffffff"), "cb": C("ffffff"), "belly": C("ffffff"), "glow": C("ffffff"), "glow_k": 2.0, "spots": 0.0})
-			"veil": return sm("hide", {"ca": C(h[0]), "cb": C(h[4]), "belly": C(h[1]), "glow": C(h[4]), "glow_k": 0.6, "veil": 0.5, "sss": 1.0, "irid_k": 0.5, "scl": big, "spots": 0.1, "bump": 0.2, "sway": 0.0 if sp == "skein" else (0.8 if sp == "leviathan" else 0.05)})
+			"veil": return sm("veil", {"ca": C(h[0]), "cb": C(h[4]), "belly": C(h[1]), "glow": C(h[4]), "glow_k": 0.6, "veil": 0.5, "sss": 1.0, "irid_k": 0.5, "scl": big, "spots": 0.1, "bump": 0.2, "sway": 0.0 if sp == "skein" else (0.8 if sp == "leviathan" else 0.05)})
 			"shard": return sm("crystal", {"ca": C("a8f0f0"), "cb": C("ffb0c0"), "glow_k": 0.6, "clear": 0.7, "day_k": 0.3})
 			"ice": return sm("crystal", {"ca": C("7ac0e0"), "cb": C("e0f4ff"), "glow_k": 0.4, "clear": 0.6, "day_k": 0.5})
 		return mach_mat(m))

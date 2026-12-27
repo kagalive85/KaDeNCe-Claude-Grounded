@@ -22,6 +22,8 @@ var held_c: Control
 var craft := []           # [{r, n}]
 var craft_p := 0.0
 var power_cache := []
+var grid_hist := [[], [], []]     # supply, demand, capacity over the last four minutes
+var _gh := 0
 var _pt := 0.0
 var _sub_id := 0
 var _blk := false
@@ -120,13 +122,21 @@ func _process(dt: float) -> void:
 	_mouse(); _pt -= dt; it.visible = pane == null and not hud.hidden_
 	var low: bool = G.story and G.story.in_cut or pane != null
 	sub_l.offset_bottom = lerpf(sub_l.offset_bottom, -22.0 if low else -170.0, 1.0 - exp(-dt * 14.0)); sub_l.offset_top = sub_l.offset_bottom - 80.0
-	if G.main.playing and _pt <= 0.0: _pt = 0.5; power_cache = G.fac.sim.power(); power_cache.sort_custom(func(a, b): return a[2] > b[2])
+	if G.main.playing and _pt <= 0.0: _pt = 0.5; power_cache = G.fac.sim.power(); power_cache.sort_custom(func(a, b): return a[2] > b[2]); _hist()
 	if tip_c.visible:
 		if tip_at == null or not is_instance_valid(tip_at) or not tip_at.is_visible_in_tree(): tip_c.visible = false
 		else: tip_c.reset_size(); var m := tip_c.get_global_mouse_position() + Vector2(22, 18); var s := get_viewport().get_visible_rect().size; tip_c.position = Vector2(minf(m.x, s.x - tip_c.size.x - 12), minf(m.y, s.y - tip_c.size.y - 12))
 	held_c.visible = not held.is_empty()
 	if held_c.visible: held_c.id = held.i; held_c.position = held_c.get_global_mouse_position() - Vector2(29, 29); held_c.size = Vector2(58, 58)
 	_craft(dt)
+func _hist() -> void:
+	_gh += 1
+	if _gh % 4 != 0: return
+	var a := [0.0, 0.0, 0.0]
+	for q in power_cache: a[0] += q[0]; a[1] += q[1]; a[2] += q[2]
+	for i in 3:
+		grid_hist[i].append(a[i])
+		if grid_hist[i].size() > 120: grid_hist[i].pop_front()
 func _craft(dt: float) -> void:
 	if craft.is_empty() or not G.main.playing or get_tree().paused: return
 	var c = craft[0]; var r = DB.recipes[c.r]; var bench := false

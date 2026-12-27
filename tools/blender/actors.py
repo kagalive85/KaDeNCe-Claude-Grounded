@@ -12,7 +12,9 @@ class A:
             k.home(); o = k.done(ao=ao, dist=dist, ground=False); o.data.transform(Matrix.Translation(-pv)); nm = k.name.split('.')[1]; ob[nm] = (o, pv); par = ob[pa] if pa else None
             o.location = pv - (par[1] if par else V((0, 0, 0))); o.parent = par[0] if par else None; O.append(o); o.data.normals_split_custom_set_from_vertices([tuple(n) for n in k.n])
         print('ACTOR', s.name, sum(len(k.v) for k, _, _ in s.p))
-def limb(k, pts, r0, r1, m='hide', n=10, seg=8): k.tube(spline(pts, seg), r0, m, n, r1=r1)
+def limb(k, pts, r0, r1, m='hide', n=10, seg=8):
+    k.tube(spline(pts, seg), r0, m, n, r1=r1)
+    if m == 'hide' and r0 > .04: k.sph(pts[0], r0 * 1.01, m, max(10, n)); k.sph(pts[-1], r1 * 1.01, m, max(8, n - 2))
 def eye(k, c, r, gl=1.0, m='eye'): k.sph(c, r, m, 12, gl=gl)
 def egg(k, c, r, sc, m='hide', n=20, R=None, w=None): k.rev([(r * math.cos(math.radians(a)) * sc[0], r * math.sin(math.radians(a)) * sc[2]) for a in range(-90, 91, 12)], m, c, n, R, wob=w)
 # ---- Mumbler: a walking kettledrum with a trunk like a bassoon

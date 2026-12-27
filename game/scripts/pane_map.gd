@@ -54,7 +54,7 @@ func _ov() -> void:
 		for s in G.main.marks.data.sites:
 			if not G.flags.has("site:" + s.id) and s.id != "pod": continue
 			var p := to_s(s.x, s.z); ov.draw_arc(p, 6, 0, TAU, 20, UI.VIOLET, 2.0, true); if zoom > 2.4: _word(p + Vector2(0, 24), s.name, 17, Color(UI.BONE, 0.9))
-			if p.distance_to(m) < best: best = p.distance_to(m); tip_ = s.name
+			if p.distance_to(m) < best: best = p.distance_to(m); tip_ = s.name if zoom <= 2.4 else ""
 	for l in G.story.leads(): var p := to_s(l.pos.x, l.pos.z); ov.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9), p + Vector2(7, 0), p + Vector2(0, 9), p + Vector2(-7, 0)]), UI.AMBER); if p.distance_to(m) < best: best = p.distance_to(m); tip_ = l.text
 	for d in G.fac.drones.values(): ov.draw_circle(to_s(d.position.x, d.position.z), 3.0, UI.BONE)
 	for tr in G.fac.trains.values(): if tr.size() > 0: ov.draw_circle(to_s(tr[0].position.x, tr[0].position.z), 5.0, UI.AMBER, true, -1.0, true)

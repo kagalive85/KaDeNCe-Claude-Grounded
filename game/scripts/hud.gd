@@ -76,6 +76,7 @@ func warn(t: String) -> void: warn_s = t; warn_t = 2.6
 func _process(dt: float) -> void:
 	visible = G.main.playing and G.set_.hud and not hidden_ and not G.story.in_cut
 	if not visible: return
+	goal_box.visible = G.ui.pane == null or G.ui.pane.glass == null or G.ui.pane.glass.global_position.x > 440.0
 	_gt -= dt; if _gt <= 0.0: _gt = 0.3; _goals()
 	hpv = lerpf(hpv, G.hp, 1.0 - exp(-dt * 6.0)); hit_t -= dt; warn_t -= dt; cad_hist = lerpf(cad_hist, float(G.flags.get("cad", 0.0)), dt)
 	for r in toasts.get_children(): var l: float = r.get_meta("life") - dt; r.set_meta("life", l); if l < 0.5: r.modulate.a = maxf(l * 2.0, 0.0); if l <= 0.0: r.queue_free()
@@ -155,6 +156,7 @@ func _ping(p: Dictionary, pl: Player) -> void:
 	if near: txt("body", q + Vector2(0, 42), p.name + (", in use" if p.used else ""), 17, Color(UI.BONE, a), 1)
 	txt("mono", q + Vector2(0, 60 if near else 40), "%d m" % int(p.pos.distance_to(pl.global_position)), 14, Color(UI.MUTE, a), 1)
 func _cross(pl: Player, b: Builder, o: Vector2, beat: float) -> void:
+	if G.ui.pane: return
 	var p := pl.prompt; var c := UI.BONE; var on := beat < 0.16 or beat > 0.84
 	draw_circle(o, 2.0, Color(0, 0, 0, 0.5), true, -1.0, true); draw_circle(o, 1.6, c, true, -1.0, true)
 	if p.get("beat", false) or pl.weapon != "" and b.mode == "" and p.is_empty():
