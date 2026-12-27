@@ -90,9 +90,9 @@ class Btn extends Control:
 			if off: G.audio.ui("deny")
 			else: G.audio.ui("click"); pressed.emit()
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size); var c := UI.DIM if off else UI.BONE.lerp(col, maxf(hv, 1.0 if on else 0.0))
-		if not quiet: draw_rect(r, Color(0.93, 0.86, 0.74, 0.045 + 0.05 * hv + (0.07 if on else 0.0))); draw_line(Vector2(0, size.y - 0.5), Vector2(size.x, size.y - 0.5), Color(0.93, 0.86, 0.74, 0.18), 1.0)
-		var k := maxf(hv, 1.0 if on else 0.0); if k > 0.01: draw_line(Vector2(0, size.y - 1), Vector2(size.x * k, size.y - 1), Color(col, 0.95), 2.0)
+		var r := Rect2(Vector2.ZERO, size); var c := UI.DIM if off else (col if on else UI.BONE.lerp(col if quiet else Color.WHITE, hv))
+		if not quiet: draw_rect(r, Color(col, 0.17 + 0.05 * hv) if on else Color(0.93, 0.86, 0.74, 0.045 + 0.07 * hv)); draw_line(Vector2(0, size.y - 0.5), Vector2(size.x, size.y - 0.5), Color(0.93, 0.86, 0.74, 0.18), 1.0)
+		var k := maxf(hv, 1.0 if on else 0.0); if k > 0.01: draw_line(Vector2(0, size.y - 1), Vector2(size.x * k, size.y - 1), Color(col, 0.95) if on or quiet else Color(UI.BONE, 0.5), 2.0)
 		if quiet and hv > 0.01 and al == 0: draw_line(Vector2(0, size.y * 0.25), Vector2(0, size.y * 0.75), Color(col, hv), 2.0)
 		var f := UI.font(fnt); var tw := f.get_string_size(text, 0, -1, fs).x; var x := (size.x - tw) * 0.5 if al == 1 else pad + hv * (6.0 if quiet else 0.0)
 		if icon_id != "": var s := size.y - 8.0; var t := UI.icon_tex(icon_id); if t: draw_texture_rect(t, Rect2(6, 4, s, s), false, Color(1, 1, 1, 0.4 if off else 1.0)); x = s + 16.0

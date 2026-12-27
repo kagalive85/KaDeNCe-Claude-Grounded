@@ -185,7 +185,9 @@ func s_fauna() -> void:
 		for b in k: if is_instance_valid(b): for i in 90: if is_instance_valid(b) and b.gone == 0.0: b.hit(40.0, G.player.global_position, false)
 		await wait(2.0); ok(k.filter(func(b): return is_instance_valid(b)).is_empty(), "%s can be beaten" % n.sp)
 	ok(seen.size() >= 9, "%d species met" % seen.size())
-func s_die() -> void: G.opts.passive = false; G.player.hurt(999.0, Vector3.ZERO); await wait(9.0); ok(G.hp > 0.0 and not G.player.locked, "you wake again, hp %.0f" % G.hp)
+func s_die() -> void:
+	while G.story.in_cut: G.story.skip = true; await wait(0.2)
+	G.opts.passive = false; G.player.hurt(999.0, Vector3.ZERO); await wait(9.0); ok(G.hp > 0.0 and not G.player.locked, "you wake again, hp %.0f" % G.hp)
 func s_ride() -> void:
 	G.opts.all = true; for e in DB.c.equipment: G.unlocks["e:" + e] = true; G.owned[e] = true
 	main._add_skimmer(G.player.global_position + Vector3(4, 2, 0)); await frames(5); main.skimmers[0].enter(); Input.action_press("fwd"); await wait(3.0); Input.action_release("fwd"); print("   skimmer speed ", main.skimmers[0].vel.length()); ok(main.skimmers[0].vel.length() > 3.0, "skimmer drives"); G.player.hurt(999.0, Vector3.ZERO); await wait(9.0); ok(G.player.ride == null and not G.player.dead and not G.player._cs.disabled, "dying on the skimmer sets you back on foot")
@@ -278,3 +280,63 @@ func s_zoo() -> void:
 			if k.is_empty(): print("   no ", sp); break
 			var b: Node3D = k[0]; var sz: float = b.get_meta("size", 0.0); if sz <= 0.0: sz = {"warden": 9.0, "unstrung": 11.0, "lanternback": 5.0, "rimewalker": 4.0, "skein": 2.5}.get(sp, 2.2)
 			var c := Camera3D.new(); add_child(c); c.fov = 52; c.far = 6000; var f := b.global_basis.z; var at := b.global_position + (f * 1.5 + b.global_basis.x).normalized() * sz * 1.7; at.y = maxf(b.global_position.y + sz * 0.6, G.world.h(at.x, at.z) + 2.1); c.global_position = at; c.look_at(b.global_position + Vector3.UP * sz * 0.35); c.make_current(); get_tree().paused = true; print("   ", sp, " mood ", b.mood, " above ground ", snappedf(b.global_position.y - G.world.h(b.global_position.x, b.global_position.z), 0.01), " hp ", b.hp); await pic("a_" + sp); get_tree().paused = false; c.queue_free(); G.player.cam.make_current(); break
+func _btns(n: Node) -> Array: return n.find_children("*", "", true, false).filter(func(b): return b is UI.Btn and b.is_visible_in_tree())
+func _tap(n: Node, t: String) -> bool:
+	for b in _btns(n): if b.text == t and not b.off: b.pressed.emit(); await frames(2); return true
+	return false
+func s_menu() -> void:
+	## A person at the title: sits there through every backdrop, tries every setting, opens a damaged save.
+	main.title(); await wait(1.0); var ui = G.ui; var stuck := 0; var dark := 0; Engine.time_scale = 7.0; var shots := {}; var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 36000: await get_tree().process_frame; stuck += 1 if ui.load_on else 0; dark += 1 if ui.fade_r.color.a > 0.05 and Time.get_ticks_msec() - t0 > 2000 else 0; shots[main._shot] = true
+	Engine.time_scale = 1.0; ok(shots.size() >= 5, "saw %d backdrops" % shots.size()); ok(stuck == 0, "no loading screen over the menu (%d frames)" % stuck); ok(dark == 0, "the menu never goes dark (%d frames)" % dark); ok(ui.pane is PaneMenu, "the menu is still there")
+	var keep: Dictionary = G.set_.duplicate(true); var n := 0; ok(await _tap(ui.pane, "Settings"), "settings open")
+	for tab in ["Picture", "Sound", "Controls", "Play"]:
+		await _tap(ui.pane.box, tab)
+		for i in _btns(ui.pane.box).size():
+			var L := _btns(ui.pane.box); if i >= L.size() or L[i].text in ["Picture", "Sound", "Controls", "Play", "Put them back"]: continue
+			L[i].pressed.emit(); n += 1; await frames(1)
+			if ui.pane._bind != "": var e := InputEventKey.new(); e.keycode = KEY_ESCAPE; e.physical_keycode = KEY_ESCAPE; e.pressed = true; ui.pane.key(e); await frames(1)
+		for s in ui.pane.box.find_children("*", "HSlider", true, false): s.value = s.min_value; await frames(1); s.value = s.max_value; n += 1
+	for k in keep: G.set_[k] = keep[k]
+	G.bind_keys(); G.save_settings(); G.settings_changed.emit(); await frames(3); ok(n > 60 and not ui.load_on and main.titling, "%d settings tried, menu still fine" % n)
+	DirAccess.make_dir_recursive_absolute(G.SAVE_DIR)
+	for bad in ["", "not a save\n", "{\"n\":99}\nxxxx"]: var f := FileAccess.open(G.SAVE_DIR + "broken.kdn", FileAccess.WRITE); f.store_string(bad); f.close(); ui.pane._load("broken"); await wait(2.0); ok(not ui.load_on and main.titling and ui.pane is PaneMenu, "a damaged save (%d bytes) leaves you in the menu" % bad.length())
+	DirAccess.remove_absolute(G.SAVE_DIR + "broken.kdn")
+func _until(f: Callable, secs: float) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < secs * 1000.0:
+		if f.call(): return true
+		await get_tree().process_frame
+	return f.call()
+func _free() -> bool: return main.playing and not G.ui.load_on and G.ui.pane == null and not G.player.locked and not G.story.in_cut and G.ui.fade_r.color.a < 0.05 and not get_tree().paused
+func _freed(what: String) -> void:
+	var t1 := Time.get_ticks_msec(); var tl := t1
+	while not _free() and Time.get_ticks_msec() - t1 < 30000:
+		await get_tree().process_frame
+		if Time.get_ticks_msec() - tl > 4000: tl = Time.get_ticks_msec(); print("   %.1fs playing %s load %s '%s' pane %s locked %s cut %s fade %.2f paused %s pending %s titling %s at %s slot %s" % [(tl - t1) / 1000.0, main.playing, G.ui.load_on, G.ui.load_l.text, G.ui.pane, G.player.locked, G.story.in_cut, G.ui.fade_r.color.a, get_tree().paused, G.world.pending, main.titling, G.player.global_position, G.slot])
+	ok(_free(), "%s (%.1f s)" % [what, (Time.get_ticks_msec() - t1) / 1000.0])
+func s_flow() -> void:
+	## The whole way round, by button: new game with its opening, pause, settings, save and leave, sit in the menu, continue, load.
+	var ui = G.ui; main.title(); await wait(0.5); await _tap(ui.pane, "New game"); ok(await _tap(ui.pane, "Begin"), "Begin pressed")
+	ok(await _until(func(): return G.story.in_cut, 25.0), "the opening plays"); var seen := 0; var hid := 0; var t2 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t2 < 14000: await get_tree().process_frame; seen += 1 if ui.fade_r.color.a < 0.05 else 0; hid += 1 if ui.load_on else 0
+	ok(seen > 100 and hid == 0, "the opening can be seen (%d clear frames, %d behind a loading screen)" % [seen, hid])
+	G.story.skip = true; await _freed("you can walk after it"); var p0: Vector3 = G.player.global_position
+	Input.action_press("fwd"); await wait(1.5); Input.action_release("fwd"); ok(G.player.global_position.distance_to(p0) > 2.0, "walked %.1f m" % G.player.global_position.distance_to(p0))
+	for a in ["inv", "build", "map", "codex", "goals"]:
+		await key(a); await wait(0.3); var up: bool = ui.pane != null; await key(a); await wait(0.3); if ui.pane: ui.close_all(); await wait(0.2)
+		ok(up and await _until(_free, 2.0), "%s opens and closes" % a)
+	ui.show_pane(PaneMenu.new("pause")); await frames(3); ok(get_tree().paused, "paused"); await _tap(ui.pane, "Settings"); await _tap(ui.pane, "Carry on"); ok(await _until(_free, 3.0), "carry on")
+	ui.show_pane(PaneMenu.new("pause")); await frames(3); var at: Vector3 = G.player.global_position; ok(await _tap(ui.pane, "Save and leave"), "save and leave"); await wait(1.0); ok(main.titling and ui.pane is PaneMenu and not ui.load_on, "back at the menu")
+	Engine.time_scale = 8.0; await _until(func(): return main._tt > 0.99, 8.0); Engine.time_scale = 1.0; await _tap(ui.pane, "Continue")      # pressed in the middle of a backdrop change
+	await _freed("continue works, even mid-change")
+	ui.show_pane(PaneMenu.new("pause")); await frames(3); await _tap(ui.pane, "Load game"); var l := _btns(ui.pane.box); ok(l.size() > 0, "%d buttons in the load list" % l.size()); l[0].pressed.emit(); await wait(1.0); await _freed("loading from the pause menu works")
+func s_turn() -> void:
+	## Pictures of the backdrop changing behind an open settings page.
+	main.title(); await wait(2.0); await _tap(G.ui.pane, "Settings"); await pic("turn1"); main._tt = 0.975; await wait(0.7); await pic("turn2"); main._tt = 1.0; await frames(30); await wait(4.0); await pic("turn3"); print("   version ", G.VERSION, " loading ", G.ui.load_on)
+func s_soak() -> void:
+	## Left alone in the world for a few days: storms, nights, autosaves, creatures.
+	var bad := 0; var days := {}; var hi := 0.0; Engine.time_scale = 12.0; G.set_.auto = 5; var t0 := Time.get_ticks_msec(); var pt: float = G.play_time; var wet := false; var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	while Time.get_ticks_msec() - t0 < 50000: await get_tree().process_frame; bad += 0 if _free() or G.story.in_cut else 1; days[int(main.atmos.day * 8.0)] = true; hi = maxf(hi, main.atmos.storm)
+	Engine.time_scale = 1.0; print("   %.0f minutes of play, storm up to %.2f, nodes %d to %d, objects %d, memory %.0f MB" % [(G.play_time - pt) / 60.0, hi, n0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6])
+	ok(bad == 0, "never locked out (%d frames)" % bad); ok(FileAccess.file_exists(G.SAVE_DIR + "auto.kdn"), "autosaved")

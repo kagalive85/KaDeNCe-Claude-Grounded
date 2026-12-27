@@ -264,18 +264,22 @@ func top_tier() -> int:
 	var t := 0
 	for m in DB.c.milestones: if done.has(m.id): t = maxi(t, int(m.tier))
 	return t
+const VERSION := "1.0.1"
+func _js(t: String) -> Variant: var j := JSON.new(); return j.data if j.parse(t) == OK else null
 func saves() -> Array:
 	var o := []
 	for f in DirAccess.get_files_at(SAVE_DIR) if DirAccess.dir_exists_absolute(SAVE_DIR) else []:
 		if f.ends_with(".kdn"):
-			var h := FileAccess.open(SAVE_DIR + f, FileAccess.READ); var j = JSON.parse_string(h.get_line()) if h else null
-			if j is Dictionary: j["id"] = f.trim_suffix(".kdn"); o.append(j)
+			var h := FileAccess.open(SAVE_DIR + f, FileAccess.READ); var j = _js(h.get_line()) if h else null
+			if j is Dictionary and j.has("when") and j.has("n"): j["id"] = f.trim_suffix(".kdn"); o.append(j)
 	o.sort_custom(func(a, b): return a.when > b.when); return o
 func read_save(id: String) -> Dictionary:
 	var f := FileAccess.open(SAVE_DIR + id + ".kdn", FileAccess.READ)
 	if f == null: return {}
-	var h = JSON.parse_string(f.get_line()); var b := f.get_buffer(f.get_length() - f.get_position())
-	var d = JSON.parse_string(b.decompress(int(h.n), FileAccess.COMPRESSION_ZSTD).get_string_from_utf8()); return d if d is Dictionary else {}
+	var h = _js(f.get_line()); if not h is Dictionary or int(h.get("n", 0)) <= 0: return {}
+	var b := f.get_buffer(f.get_length() - f.get_position())
+	if b.size() < 8 or b.decode_u32(0) != 0xFD2FB528: return {}          # not Zstandard: cut short or overwritten
+	var d = _js(b.decompress(int(h.n), FileAccess.COMPRESSION_ZSTD).get_string_from_utf8()); return d if d is Dictionary and d.has("main") and d.has("fac") else {}
 func apply_save(d: Dictionary) -> void:
 	for f in FIELDS: if d.has(f): set(f, d[f])
 	for s in inv: if s: s.n = int(s.n)

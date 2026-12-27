@@ -15,6 +15,7 @@ var load_c: Control
 var load_l: Label
 var load_v := 0.0
 var load_on := false
+var _load_t := 0.0          # since the loading screen last heard from anyone
 var tip_c: PanelContainer
 var tip_at: Control
 var held := {}
@@ -43,7 +44,7 @@ func loading(k: float, t: String) -> void:
 		if load_on: load_on = false; var tw := load_c.create_tween(); tw.tween_property(load_c, "modulate:a", 0.0, 0.5); tw.tween_callback(func(): if not load_on: load_c.visible = false)
 		return
 	if not load_on: load_on = true; load_c.visible = true; load_c.modulate.a = 1.0; load_v = 0.0
-	load_v = maxf(load_v, k); load_l.text = t; load_c.get_child(1).k = load_v
+	_load_t = 0.0; load_v = maxf(load_v, k); load_l.text = t; load_c.get_child(1).k = load_v
 func build() -> void:
 	get_window().content_scale_factor = G.set_.ui; G.settings_changed.connect(func(): get_window().content_scale_factor = G.set_.ui)
 	hud = Hud.new(); l_hud.add_child(hud); fade_r = ColorRect.new(); _full(fade_r); fade_r.color = Color(0, 0, 0, 0); l_over.add_child(fade_r)
@@ -119,6 +120,8 @@ func open_choice() -> void: show_pane(PaneChoice.new())
 # ---------------------------------------------------------------- frame
 func _process(dt: float) -> void:
 	if hud == null: return
+	if load_on and G.main.loaded:     # a safety net: no loading screen may outlive the work it stands for
+		_load_t += minf(dt, 0.1); if _load_t > 12.0: push_error("Loading screen left open: " + load_l.text); loading(-1.0, ""); fade(0.0, 0.5)
 	_mouse(); _pt -= dt; it.visible = pane == null and not hud.hidden_
 	var low: bool = G.story and G.story.in_cut or pane != null
 	sub_l.offset_bottom = lerpf(sub_l.offset_bottom, -22.0 if low else -170.0, 1.0 - exp(-dt * 14.0)); sub_l.offset_top = sub_l.offset_bottom - 80.0
@@ -158,7 +161,14 @@ func queue_craft(r: String, n: int) -> void:
 	craft.append({"r": r, "n": n})
 
 # ---------------------------------------------------------------- overlays
-func fade(to: float, secs: float) -> void: var tw := fade_r.create_tween(); tw.tween_property(fade_r, "color:a", to, secs)
+var _ftw: Tween
+func fade(to: float, secs: float) -> void:
+	if _ftw: _ftw.kill()
+	_ftw = fade_r.create_tween(); _ftw.tween_property(fade_r, "color:a", to, secs)
+func unreadable() -> void:
+	loading(-1.0, ""); fade(0.0, 0.3); get_tree().paused = pane != null and pane.pauses
+	if pane is PaneMenu: pane.unreadable()
+	else: warn("That save could not be read")
 func fade_wait(to: float, secs: float) -> void: fade(to, secs); await get_tree().create_timer(secs).timeout
 func cinema(on: bool) -> void: for i in 2: var b: ColorRect = bars[i]; var tw := b.create_tween(); var h := get_viewport().get_visible_rect().size.y * 0.115 if on else 0.0; tw.tween_property(b, "offset_bottom" if i == 0 else "offset_top", h if i == 0 else -h, 0.7).set_trans(Tween.TRANS_CUBIC)
 func subtitle(who: String, t: String, d: float, delay := 0.0) -> void:

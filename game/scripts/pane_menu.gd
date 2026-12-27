@@ -11,8 +11,10 @@ static func style_edit(e: LineEdit) -> void:
 func open() -> void:
 	var sh := ColorRect.new(); sh.set_anchors_preset(PRESET_FULL_RECT); sh.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = "shader_type canvas_item; uniform float k = 0.72; void fragment(){ COLOR = vec4(0.008, 0.012, 0.016, smoothstep(0.62, 0.0, UV.x) * k + smoothstep(0.75, 1.0, UV.y) * 0.35 + (k > 0.8 ? 0.35 : 0.0)); }"; m.set_shader_parameter("k", 0.72 if where == "title" else 0.85); sh.material = m; add_child(sh)
 	word = Control.new(); word.set_anchors_preset(PRESET_FULL_RECT); word.mouse_filter = MOUSE_FILTER_IGNORE; word.draw.connect(func(): UIWord.word(word, Vector2(118 + UIWord.width(104 if where == "title" else 60) * 0.5, 210 if where == "title" else 150), 104 if where == "title" else 60, 1.0)); add_child(word)
-	side = UI.v(4); side.position = Vector2(112, 340 if where == "title" else 230); add_child(side); box = Control.new(); box.set_anchors_preset(PRESET_FULL_RECT); box.mouse_filter = MOUSE_FILTER_IGNORE; add_child(box); _main()
-func _process(dt: float) -> void: super(dt); word.queue_redraw()
+	side = UI.v(4); side.position = Vector2(112, 340 if where == "title" else 230); add_child(side); box = Control.new(); box.set_anchors_preset(PRESET_FULL_RECT); box.mouse_filter = MOUSE_FILTER_IGNORE; add_child(box); var ver := UI.lbl("Version " + G.VERSION, 16, UI.DIM); ver.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT); ver.offset_left = 118; ver.offset_top = -56; ver.offset_bottom = -30; add_child(ver); _main()
+func _process(dt: float) -> void:
+	super(dt); word.queue_redraw(); var over: bool = box.get_child_count() > 0 and box.get_child(-1).position.x < 130.0 + UIWord.width(104 if where == "title" else 60)
+	word.modulate.a = lerpf(word.modulate.a, 0.0 if over else 1.0, 1.0 - exp(-dt * 12.0))          # the name steps aside for a panel
 func _b(t: String, cb: Callable, off := false) -> void: var b := UI.Btn.new(t, 28, cb); b.al = 0; b.quiet = true; b.fnt = "body"; b.off = off; b.custom_minimum_size = Vector2(330, 54); side.add_child(b)
 func _main() -> void:
 	UI.clear(side); UI.clear(box); var sv := G.saves()
@@ -20,7 +22,7 @@ func _main() -> void:
 		if sv.size() > 0: _b("Continue", func(): _load(sv[0].id))
 		_b("New game", _new); _b("Load game", _saves, sv.is_empty()); _b("Settings", _settings); _b("Quit", func(): get_tree().quit())
 	else: _b("Carry on", func(): G.ui.close_all()); _b("Save", func(): G.save(); G.toast.emit("Saved", "", "note"); G.ui.close_all()); _b("Load game", _saves, sv.is_empty()); _b("Settings", _settings); _b("Save and leave", func(): G.save(); G.main.to_title()); _b("Quit to desktop", func(): G.save(); get_tree().quit())
-func _panel(t: String, s: Vector2) -> VBoxContainer: UI.clear(box); var g := UI.Glass.new(28, 1.0); g.custom_minimum_size = s; box.add_child(g); g.position = Vector2(520, maxf(60, (get_viewport().get_visible_rect().size.y - s.y) * 0.5)); var v := UI.v(12, [UI.gap(0, 2), UI.lbl(t, 32, UI.BONE, "head")]); g.add_child(v); g.modulate.a = 0.0; g.create_tween().tween_property(g, "modulate:a", 1.0, 0.18); return v
+func _panel(t: String, s: Vector2) -> VBoxContainer: UI.clear(box); var g := UI.Glass.new(28, 1.0); g.custom_minimum_size = s; box.add_child(g); var vr := get_viewport().get_visible_rect().size; g.position = Vector2(clampf(vr.x * 0.31, 460.0, maxf(460.0, vr.x - s.x - 40.0)), maxf(60, (vr.y - s.y) * 0.5)); var v := UI.v(12, [UI.gap(0, 2), UI.lbl(t, 32, UI.BONE, "head")]); g.add_child(v); g.modulate.a = 0.0; g.create_tween().tween_property(g, "modulate:a", 1.0, 0.18); return v
 func _load(id: String) -> void: get_tree().paused = false; G.ui.fade(1.0, 0.4); await get_tree().create_timer(0.45).timeout; G.ui.loading(0.02, "Remembering"); G.ui.fade(0.0, 0.1); G.main.load_game(id)
 func _new() -> void:
 	var v := _panel("New game", Vector2(900, 640)); var o := {"passive": false, "pace": 1, "freebuild": false, "nopower": false, "all": false}
@@ -32,10 +34,11 @@ func _chose(o: Dictionary, k: String, val, bs: Array, b: UI.Btn, cb) -> void:
 	if cb is Callable: cb.call()
 func _opt(v: VBoxContainer, t: String, d: String, l: Array, o: Dictionary, k: String, cb = null) -> void:
 	var h := UI.hb(8); var bs := []; for q in l: var b := UI.Btn.new(q[0], 19); b.on = typeof(o[k]) == typeof(q[1]) and o[k] == q[1] or (typeof(o[k]) in [2, 3] and typeof(q[1]) in [2, 3] and is_equal_approx(o[k], q[1])); bs.append(b); h.add_child(b); b.pressed.connect(func(): _chose(o, k, q[1], bs, b, cb))
-	var lb := UI.lbl(t, 21); lb.custom_minimum_size.x = 200; v.add_child(UI.v(3, [UI.hb(16, [lb, h])] + ([UI.lbl(d, 16, UI.DIM)] if d != "" else [])))
+	var lb := UI.lbl(t, 21); lb.custom_minimum_size.x = 250; v.add_child(UI.v(3, [UI.hb(16, [lb, h])] + ([UI.lbl(d, 16, UI.DIM)] if d != "" else [])))
 func _saves() -> void:
 	var v := _panel("Load game", Vector2(860, 660)); var l := UI.v(6); v.add_child(UI.fill(UI.scroll(l)))
 	for s in G.saves(): var x := UI.Btn.new("Remove", 16); var b := UI.Btn.new("%s  %s" % [s.when, UI.time(s.time)], 21, func(): _load(s.id)); b.al = 0; b.sub = "Tier %d, %d of 5 phases%s" % [int(s.tier), int(s.phase), ", passive" if s.passive else ""]; b.tag = {"auto": "Autosave", "before_ending": "Before the end"}.get(s.id, ""); b.custom_minimum_size = Vector2(640, 64); x.pressed.connect(func(): _remove(x, s.id)); l.add_child(UI.hb(8, [UI.grow(b), x]))
+func unreadable() -> void: _saves(); var g := box.get_child(-1); g.get_child(0).add_child(UI.lbl("That save is damaged and could not be opened. The others are untouched.", 19, UI.RED)); G.audio.ui("deny")
 func _remove(x: UI.Btn, id: String) -> void:
 	if x.text != "Sure?": x.text = "Sure?"; return
 	DirAccess.remove_absolute(G.SAVE_DIR + id + ".kdn"); _saves()
@@ -56,7 +59,7 @@ func _settings() -> void:
 func _slide(v: VBoxContainer, t: String, k: String, lo: float, hi: float, st: float) -> void:
 	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = st; s.value = G.set_[k]; s.custom_minimum_size = Vector2(360, 30); var a := StyleBoxFlat.new(); a.bg_color = Color(UI.BONE, 0.14); a.content_margin_top = 3; var b := StyleBoxFlat.new(); b.bg_color = UI.AMBER; b.content_margin_top = 3; s.add_theme_stylebox_override("slider", a); s.add_theme_stylebox_override("grabber_area", b); s.add_theme_stylebox_override("grabber_area_highlight", b); var im := GradientTexture2D.new(); im.width = 18; im.height = 18; im.fill = GradientTexture2D.FILL_RADIAL; im.fill_from = Vector2(0.5, 0.5); im.fill_to = Vector2(0.5, 0.0); var gr := Gradient.new(); gr.set_color(0, UI.BONE); gr.add_point(0.82, UI.BONE); gr.set_color(gr.get_point_count() - 1, Color(UI.BONE, 0)); im.gradient = gr; s.add_theme_icon_override("grabber", im); s.add_theme_icon_override("grabber_highlight", im)
 	var l := UI.lbl("", 18, UI.MUTE, "mono"); var f := func(x): l.text = "%d" % int(x) if hi > 10 else "%d%%" % int(round(x * 100))
-	f.call(s.value); s.value_changed.connect(func(x): G.set_[k] = x; f.call(x); G.settings_changed.emit()); s.drag_ended.connect(func(_c): G.save_settings()); var lb := UI.lbl(t, 21); lb.custom_minimum_size.x = 200; v.add_child(UI.hb(16, [lb, s, l]))
+	f.call(s.value); s.value_changed.connect(func(x): G.set_[k] = x; f.call(x); G.settings_changed.emit()); s.drag_ended.connect(func(_c): G.save_settings()); var lb := UI.lbl(t, 21); lb.custom_minimum_size.x = 250; v.add_child(UI.hb(16, [lb, s, l]))
 func key(e: InputEventKey) -> bool:
 	if _bind != "":
 		if e.keycode != KEY_ESCAPE: G.set_.keys[_bind] = e.physical_keycode; G.bind_keys(); G.save_settings()

@@ -202,7 +202,7 @@ func cut(id: String) -> void:
 		var o := _anchor(s.at); var a := o + _v(s.a); var b := o + _v(s.b); var look := o + _v(s.look); _stage(s, o)
 		c.fov = fov; c.global_position = a; c.look_at(look); G.world.focus = a
 		if s.at != "orbit":
-			a.y = maxf(a.y, G.world.h(a.x, a.z) + 1.6); b.y = maxf(b.y, G.world.h(b.x, b.z) + 1.6); c.global_position = a; await G.main._settle(8.0, 1.0); G.ui.loading(-1.0, "")
+			a.y = maxf(a.y, G.world.h(a.x, a.z) + 1.6); b.y = maxf(b.y, G.world.h(b.x, b.z) + 1.6); c.global_position = a; await G.main._settle(8.0, 1.0, 1.5); G.ui.loading(-1.0, "")
 		G.ui.fade(0.0, 0.7); var d: float = s.dur
 		if s.line: var l = S.lines[s.line]; d = maxf(d, G.audio.voice(s.line, 0.5) + 1.3); G.ui.subtitle(l.who, l.text, d - 0.6, 0.5)
 		var t := 0.0
@@ -211,7 +211,7 @@ func cut(id: String) -> void:
 			if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_cancel"): skip = true
 		await G.ui.fade_wait(1.0, 0.45); _unstage(mat)
 	G.audio.voice_stop(); G.ui.subtitle("", "", 0.0); _unstage(mat); G.atmos.day = day0; G.atmos.running = true
-	pl.cam.make_current(); G.world.cam = pl.cam; G.world.focus = p0; await G.main._settle(12.0, 1.0); G.ui.loading(-1.0, ""); pl.global_position = p0; pl.reset_physics_interpolation(); pl.locked = false; G.ui.cinema(false); G.ui.fade(0.0, 1.2); G.audio.scene("game"); in_cut = false; gap = 0.8
+	pl.cam.make_current(); G.world.cam = pl.cam; G.world.focus = p0; await G.main._settle(12.0, 1.0, 1.5); G.ui.loading(-1.0, ""); pl.global_position = p0; pl.reset_physics_interpolation(); pl.locked = false; G.ui.cinema(false); G.ui.fade(0.0, 1.2); G.audio.scene("game"); in_cut = false; gap = 0.8
 func _v(a) -> Vector3: return Vector3(a[0], a[1], a[2])
 var _env0: Environment
 var _parts := {}

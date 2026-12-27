@@ -2,7 +2,7 @@
 setlocal
 title KaDeNCe
 cd /d "%~dp0"
-set "SUM=463e34a4c716c7ea7074e2afaf66caa8d5c127b2257e79ad70a3ec71dbc10e3a"
+set "SUM=d8d43cc7640e7aa7e92fd19518c900649f6c3fdf0bfa51e5aa8d6f17f88581ac"
 set "SYS=%SystemRoot%\System32"
 if not exist "KaDeNCe\KaDeNCe.exe" goto build
 if not exist "KaDeNCe\build.txt" goto build
@@ -22,6 +22,8 @@ if errorlevel 1 goto unpack
 del KaDeNCe.zip
 >"KaDeNCe\build.txt" echo %SUM%
 :play
+rem Small fixes come as update.pck next to this file; without one, an older fix must not stay behind.
+if exist "update.pck" (copy /y "update.pck" "KaDeNCe\update.pck" >nul) else (if exist "KaDeNCe\update.pck" del "KaDeNCe\update.pck")
 start "" /d "%~dp0KaDeNCe" "%~dp0KaDeNCe\KaDeNCe.exe"
 exit /b 0
 :missing

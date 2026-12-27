@@ -22,6 +22,9 @@ Not everything adds up.
    The first time, it joins the four parts, checks them, unpacks the game into `release\KaDeNCe` and starts it.
    After that it just starts the game. You can move the `KaDeNCe` folder anywhere you like and run `KaDeNCe.exe`.
 
+**Updating:** run `git pull` in the folder, then `Play KaDeNCe.bat` again. Saves are kept. Small fixes come as a file named
+`update.pck`; if you play from the zip, put it next to `KaDeNCe.exe`. The version is at the bottom of the title screen.
+
 If Windows shows a blue "protected your PC" box, choose **More info**, then **Run anyway**. The game is not signed.
 If Smart App Control is on, Windows may block unsigned games with no such button.
 

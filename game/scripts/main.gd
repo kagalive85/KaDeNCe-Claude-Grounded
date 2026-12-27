@@ -34,7 +34,7 @@ func _ready() -> void:
 	world = World.new(); world.process_mode = PROCESS_MODE_PAUSABLE; G.world = world; add_child(world); marks = Marks.new(); marks.process_mode = PROCESS_MODE_PAUSABLE; marks.load_data(); add_child(marks); await get_tree().process_frame
 	world.setup(); marks.clear(world.k); ui.loading(0.78, "Reading the terrain"); await get_tree().process_frame
 	atmos = Atmos.new(); atmos.process_mode = PROCESS_MODE_PAUSABLE; G.atmos = atmos; add_child(atmos)
-	var cl := CanvasLayer.new(); cl.layer = 1; add_child(cl); post = ColorRect.new(); post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; post.material = DB.sm("post"); cl.add_child(post); atmos.post = post
+	var cl := CanvasLayer.new(); cl.layer = 1; add_child(cl); post = ColorRect.new(); post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; post.material = DB.sm("post"); cl.add_child(post); atmos.post = post; veil = ColorRect.new(); veil.set_anchors_preset(Control.PRESET_FULL_RECT); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.color = Color(0.008, 0.012, 0.016, 1.0); cl.add_child(veil)
 	title_cam = Camera3D.new(); title_cam.far = 9000.0; title_cam.near = 0.1; title_cam.fov = 58.0; title_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(title_cam)
 	_title_cam(0.0); title_cam.make_current(); world.cam = title_cam; world.focus = title_cam.global_position; atmos.setup(world)
 	fac = Factory.new(); fac.process_mode = PROCESS_MODE_PAUSABLE; G.fac = fac; add_child(fac); fac.setup(); marks.setup(); fauna = Fauna.new(); fauna.process_mode = PROCESS_MODE_PAUSABLE; add_child(fauna)
@@ -45,11 +45,15 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if "--auto" in a: load("res://scripts/autotest.gd").new().run(self); return
 	title()
-func _settle(limit: float, from: float) -> void:
+## Waits for the ground around the camera to finish streaming. after: seconds before the loading screen may show, negative for never.
+## Whoever lets it show must close it again with loading(-1).
+func _settle(limit: float, from: float, after := 0.0) -> void:
 	var t0 := Time.get_ticks_msec(); var calm := 0
-	while calm < 8 and Time.get_ticks_msec() - t0 < limit * 1000.0: world._t = 0.0; await get_tree().process_frame; calm = calm + 1 if world.pending <= 0 else 0; G.ui.loading(lerpf(from, 1.0, world.ready_ratio()), "Listening")
+	while calm < 8 and Time.get_ticks_msec() - t0 < limit * 1000.0:
+		world._t = 0.0; await get_tree().process_frame; calm = calm + 1 if world.pending <= 0 else 0
+		if after >= 0.0 and Time.get_ticks_msec() - t0 >= after * 1000.0: G.ui.loading(lerpf(from, 1.0, world.ready_ratio()), "Listening")
 func title() -> void:
-	titling = true; playing = false; _tt = 0.0; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; title_cam.make_current(); world.cam = title_cam; atmos.running = false; atmos.day = SHOTS[_shot][3]; atmos.storm_to = 0.0; G.ui.title(); G.audio.scene("title")
+	titling = true; playing = false; _tt = 0.0; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; title_cam.make_current(); world.cam = title_cam; atmos.running = false; atmos.day = SHOTS[_shot][3]; atmos.storm_to = 0.0; veil.color.a = 1.0; _unveil(); G.ui.title(); G.audio.scene("title")
 func _title_cam(t: float) -> void:
 	var s = SHOTS[_shot]; var p: Vector3 = s[0].lerp(s[1], t); p.y += maxf(world.h(p.x, p.z), world.water_level(p.x, p.z)) if world else 0.0; var l: Vector3 = s[2]; l.y += maxf(world.h(l.x, l.z), 0.0) if world else 0.0; title_cam.global_position = p; title_cam.look_at(l)
 ## Holds the frame rate by moving the 3D render scale in coarse steps, measured on the graphics card.
@@ -69,14 +73,18 @@ func _process(dt: float) -> void:
 	_hold(dt)
 	if titling:
 		_tt += dt / 34.0; _title_cam(smoothstep(-0.2, 1.2, _tt))
-		if _tt > 0.96: G.ui.fade(1.0, 1.2)
-		if _tt >= 1.0: _tt = 0.0; _shot = (_shot + 1) % SHOTS.size(); atmos.day = SHOTS[_shot][3]; atmos.cur = {}; _title_cam(0.0); _refade()
+		if _tt >= 1.0: _tt = 0.0; _shot = (_shot + 1) % SHOTS.size(); atmos.day = SHOTS[_shot][3]; atmos.cur = {}; _title_cam(0.0); _unveil()
+		veil.color.a = 1.0 if _veiled else move_toward(veil.color.a, 1.0 if _tt > 0.96 else 0.0, dt / 1.3)
+	elif veil: veil.color.a = 0.0
 	if playing:
 		for d in drops.duplicate():
 			if not is_instance_valid(d.n): drops.erase(d); continue
 			d.n.rotate_y(dt); d.t += dt
 			if d.t > 0.8 and d.auto and d.n.global_position.distance_to(player.global_position + Vector3.UP * 0.5) < 2.6: _grab(d)
-func _refade() -> void: await _settle(9.0, 1.0); if titling: G.ui.fade(0.0, 2.0)
+## The backdrop changes behind the menu: only the picture goes dark, never the menu, and never a loading screen.
+var veil: ColorRect
+var _veiled := false
+func _unveil() -> void: _veiled = true; await _settle(9.0, 1.0, -1.0); _veiled = false
 
 # ---------------------------------------------------------------- starting
 func _begin(p: Vector3, y: float) -> void:
@@ -94,7 +102,7 @@ func new_game(o: Dictionary) -> void:
 	await _begin(p, 2.35); playing = true; G.new_game = true; G.ui.enter_game(); G.audio.scene("game"); G.story.start(true)
 func load_game(id: String) -> bool:
 	var d := G.read_save(id)
-	if d.is_empty(): G.ui.warn("That save could not be read"); return false
+	if d.is_empty(): G.ui.unreadable(); return false
 	wipe(); G.reset(); G.apply_save(d); _marks(); world.seen_reset(d.main.get("seen", "")); var m: Dictionary = d.main; atmos.day = m.day; atmos.cur = {}; world.removed = m.get("removed", {}); fac.load_state(d.fac)
 	for s in m.get("skim", []): _add_skimmer(_v(s))
 	for q in m.get("drops", []): drop_items(_v(q[0]), q[1], int(q[2]), q[3])
