@@ -79,7 +79,7 @@ func flora_mat(mesh: String, mat: String, src: Material) -> Material:
 		"cap": return cached(key, func(): return sm("flora", {"ca": C("a8485a"), "cb": C("3a1a50"), "rough": 0.38, "sss": 0.4, "irid_k": 0.12}))
 		"gill": return cached(key, func(): return sm("flora", {"ca": C("3a2050"), "cb": C("6a3a70"), "glow": C("a45aff"), "glow_k": 3.4, "glow_day": 0.55, "sss": 0.6}))
 		"sac": return cached(key, func(): return sm("flora", {"ca": C("e0a050"), "cb": C("c06a3a"), "glow": C("ff9a3a"), "glow_k": 4.5, "glow_day": 0.4, "sss": 1.0, "rough": 0.25}))
-		"glass": return cached(key, func(): return sm("crystal", {"ca": C("bfe8ea"), "cb": C("ffd8ec"), "glow_k": 0.55, "clear": 0.9, "day_k": 0.12}))
+		"glass": return cached(key, func(): return sm("crystal", {"ca": C("a8dcd8"), "cb": C("e8b0d8"), "glow_k": 0.8, "clear": 0.95, "day_k": 0.12}))
 		"cantite": return cached(key, func(): return sm("crystal", {"ca": C("18c8b4"), "cb": C("d8a0ff"), "glow_k": 2.4, "clear": 0.35, "day_k": 0.5}))
 		"quartz": return cached(key, func(): return sm("crystal", {"ca": C("dfeaf4"), "cb": C("a8b8d8"), "glow_k": 0.1, "clear": 0.8, "day_k": 0.3}))
 		"ice": return cached(key, func(): return sm("crystal", {"ca": C("7ac0e0"), "cb": C("e0f4ff"), "glow_k": 0.25, "clear": 0.7, "day_k": 0.5}))

@@ -140,7 +140,7 @@ func _pulse(W: float, beat: float) -> void:
 	for q in G.ui.power_cache: if q[1] > 0.5 or q[2] > 0.5: var c := UI.RED if q[3] < 0.99 else UI.BONE; draw_rect(Rect2(x0, y, 292, 3), Color(UI.BONE, 0.12)); draw_rect(Rect2(x0, y, 292 * clampf(q[1] / maxf(q[2], 0.1), 0, 1), 3), c); txt("mono", Vector2(W - 38, y + 22), "%s / %s MW" % [UI.num(q[1]), UI.num(q[2])], 15, c, 2); break
 func _mark(p: Vector3, t: String, c: Color, pl: Player, far: bool) -> void:
 	var q = scr(p); if q == null: return
-	var d := p.distance_to(pl.global_position); if d < 18.0: return
+	var d := p.distance_to(pl.global_position); if d < 18.0 or not Rect2(Vector2.ZERO, size).grow(20).has_point(q): return
 	var near := (q as Vector2).distance_to(size * 0.5) < 130.0; draw_colored_polygon(PackedVector2Array([q + Vector2(0, -8), q + Vector2(7, 0), q + Vector2(0, 8), q + Vector2(-7, 0)]), Color(c, 0.95 if near else 0.6))
 	if near: txt("body", q + Vector2(0, -18), t, 18, c, 1); txt("mono", q + Vector2(0, 28), "%d m" % int(d), 15, UI.MUTE, 1)
 func _ping(p: Dictionary, pl: Player) -> void:

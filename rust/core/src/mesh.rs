@@ -244,7 +244,7 @@ pub fn logistic(kind: &str, pts: &[[f32; 3]]) -> Vec<Geo> {
         "slip" => {
             sweep(pts, &circ(1.35, 20), true, o, &mut a);
             let n = (len / 5.0).round().max(1.0);
-            for i in 0..=n as i32 { let s = (i as f32 / n * len).clamp(0.2, len - 0.2); let (p, q) = (at(s - 0.18), at(s + 0.18)); sweep(&[p, q], &circ(1.5, 20), true, o, &mut b); }
+            for i in 0..=n as i32 { let s = (i as f32 / n * len).clamp(0.2, (len - 0.2).max(0.2)); let (p, q) = (at(s - 0.18), at(s + 0.18)); sweep(&[p, q], &circ(1.5, 20), true, o, &mut b); }
         }
         "rail" => {
             for x in [-0.95f32, 0.95] { for f in hard(&[[x - 0.09, -0.1], [x - 0.09, 0.18], [x + 0.09, 0.18], [x + 0.09, -0.1]]) { sweep(pts, &f, false, o, &mut a); } }

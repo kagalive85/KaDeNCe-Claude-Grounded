@@ -82,7 +82,7 @@ func rotate90() -> void: yaw_off += PI / 2.0; G.audio.ui("tick")
 
 # ---------------------------------------------------------------- placing
 func _place(dt: float) -> void:
-	var d := def(sel); var k: String = d.kind; var r := ray(); why = ""; cur = {}
+	var d := def(sel); var k: String = d.kind; var r := ray({"rail": 130.0, "slip": 90.0, "pole": 70.0, "pump": 70.0}.get(k, 48.0)); why = ""; cur = {}
 	hint = ""
 	if k == "wire" or (k == "pole" and _wire_aim(r)): _wire(r); return
 	if k == "train": _train(r); return
@@ -288,12 +288,18 @@ func _port_near(kindp: String, r: Dictionary, need_free := true) -> Dictionary:
 	if fid > 0: ids[fid] = true
 	var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 3.0; q.shape = sp; q.transform.origin = r.position; q.collision_mask = 2
 	for h in get_world_3d().direct_space_state.intersect_shape(q, 16): ids[int(h.collider.get_meta("fid", 0))] = true
+	# and anything the line of sight passes close by, so a port can be picked from the side
+	var ro: Vector3 = r.get("o", c.global_position); var rd: Vector3 = r.get("d", -c.global_basis.z); var rl := ro.distance_to(r.position); var s := 3.0; sp.radius = 2.4
+	while s < rl:
+		q.transform.origin = ro + rd * s; s += 4.0
+		for h in get_world_3d().direct_space_state.intersect_shape(q, 8): ids[int(h.collider.get_meta("fid", 0))] = true
 	for id in ids:
 		if not fac.nodes.has(id) or fac.nodes[id].has("pts"): continue
 		for p in fac.ports(id, kindp):
 			if need_free and p.used: continue
 			if start.has("id") and start.id == id: continue
-			var dd: float = p.pos.distance_to(r.position) + (0.0 if id == fid else 0.6)
+			var dd: float = p.pos.distance_to(r.position) + (0.0 if id == fid else 0.6); var al: float = (p.pos - ro).dot(rd)
+			if al > 1.0 and al < rl + 2.0: var off: float = (ro + rd * al).distance_to(p.pos); if off < 1.3: dd = minf(dd, off * 0.8)
 			if dd < bd: bd = dd; best = p
 	return best
 func _endpoint(k: String, r: Dictionary, from := {}) -> Dictionary:
@@ -343,7 +349,9 @@ func _path(k: String, r: Dictionary) -> void:
 	var nb: Vector3 = e.dir if e.fixed and e.dir != Vector3.ZERO else -_arc(na, ch)
 	var flow: int = start.flow if start.flow != 0 else -e.flow
 	if start.flow != 0 and e.flow == start.flow: e.ok = false; why = "Both ends face the same way"
-	var L := a.distance_to(b); var tight := 1.0 if k != "rail" else 1.15
+	var L := a.distance_to(b)
+	if L < 0.6: _path_mi.mesh = null; _path_key = ""; why = "Too short"; return
+	var tight := 1.0 if k != "rail" else 1.15
 	var pts := KSim.curve(a, na, b, nb, tight, 0.7 if k != "rail" else 1.6)
 	var maxl: float = {"belt": 56.0, "pipe": 56.0, "rail": 110.0, "slip": 80.0}[k]; var len := 0.0; var bend := 0.0
 	for i in range(1, pts.size()):
@@ -396,6 +404,8 @@ func _rail_end(k: String, r: Dictionary, from: Dictionary) -> Dictionary:
 		elif k == "slip" and kd == "tube": var f: Vector3 = -n.root.basis.z; ends = [[n.root.position + f * 2.2 + Vector3(0, 2.7, 0), f]]
 		for e in ends:
 			var dd: float = e[0].distance_to(p) if n.has("pts") else minf(e[0].distance_to(p), 4.0 if r.get("fid", 0) == id else 99.0) - 0.5
+			var ro: Vector3 = r.get("o", p); var al: float = (e[0] - ro).dot(r.get("d", Vector3.ZERO))
+			if al > 1.0 and al < ro.distance_to(p) + 14.0: var off: float = (ro + r.d * al).distance_to(e[0]); if off < 1.0 + al * 0.025: dd = minf(dd, off)
 			if dd < bd: bd = dd; best = {"id": 0, "pos": e[0], "dir": _hz(e[1]) if k == "rail" else e[1], "fixed": true, "flow": 0, "ok": true, "snap": true}
 	if not best.is_empty(): return best
 	var up := 0.75 if k == "rail" else 2.4 + h_off

@@ -128,7 +128,7 @@ pub struct Car { pub fluid: bool, pub slots: Vec<Slot>, pub amt: f32, pub item: 
 pub struct Train {
     pub id: u32, pub name: String, pub cars: Vec<Car>, pub sched: Vec<u32>, pub cur: usize, pub auto: bool,
     /// route as (rail id, forward?) with the head at `s` along the whole route
-    pub route: Vec<(u32, bool)>, pub s: f32, pub v: f32, pub wait: f32, pub stop: f32, #[serde(default)] pub lost: bool,
+    pub route: Vec<(u32, bool)>, pub s: f32, pub v: f32, pub wait: f32, pub stop: f32, #[serde(default)] pub lost: bool, #[serde(default)] pub rev: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -761,11 +761,51 @@ impl Sim {
     pub fn train_len(t: &Train, sim: &Sim) -> f32 { t.route.iter().map(|r| sim.rail_path(r.0).map_or(0.0, |p| p.len())).sum() }
     /// World pose of car `i` (0 = locomotive)
     pub fn train_pose(&self, t: &Train, i: usize) -> Option<([f32; 3], [f32; 3])> {
-        let mut s = t.s - i as f32 * 20.0;
-        if s < 0.0 { let (p, d) = self.route_at(t, 0.0)?; return Some(([p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s], d)); }
+        // running backwards, the last car leads and the locomotive pushes
+        let k = if t.rev { t.cars.len() as f32 - i as f32 } else { i as f32 };
+        let g = |d: [f32; 3]| if t.rev { [-d[0], -d[1], -d[2]] } else { d };
+        let s = t.s - k * 20.0;
+        if s < 0.0 { let (p, d) = self.route_at(t, 0.0)?; return Some(([p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s], g(d))); }
         let l = Self::train_len(t, self);
-        s = s.min(l);
-        self.route_at(t, s)
+        self.route_at(t, s.min(l)).map(|(p, d)| (p, g(d)))
+    }
+    fn seg_len(&self, id: u32) -> f32 { self.rail_path(id).map_or(0.0, |p| p.len()) }
+    /// Turn the train round in place: what was the tail now leads.
+    fn flip(&self, t: &Train) -> Option<Train> {
+        let mut q = t.clone();
+        let n = q.cars.len() as f32 * 20.0;
+        while q.s - n < 0.0 {
+            let (id, f) = *q.route.first()?;
+            let (o, d) = *self.rail_next(id, !f).first()?;
+            q.s += self.seg_len(o);
+            q.route.insert(0, (o, !d));
+            if q.route.len() > 400 { return None; }
+        }
+        let l = Self::train_len(&q, self);
+        q.route.reverse();
+        for r in &mut q.route { r.1 = !r.1; }
+        q.s = l - (q.s - n);
+        // drop the rails ahead of the new leader so a fresh route can start there
+        let (mut c, mut keep) = (0.0, q.route.len());
+        for (i, r) in q.route.iter().enumerate() { c += self.seg_len(r.0); if c >= q.s - 0.01 { keep = i + 1; break; } }
+        q.route.truncate(keep);
+        q.rev = !q.rev;
+        Some(q)
+    }
+    /// Route to a station in the current direction. Going backwards the train must fit beyond the station.
+    fn plan(&self, t: &Train, goal: u32) -> Option<Train> {
+        let mut q = t.clone();
+        let n = if q.rev { q.cars.len() as f32 * 20.0 } else { 0.0 };
+        let mut c = 0.0;
+        for r in &q.route { let l = self.seg_len(r.0); if r.0 == goal && q.s - n <= c + l && q.s - n >= c { q.stop = (c + l - 10.0 + n).max(q.s); return (q.stop <= Self::train_len(&q, self) + 0.5).then_some(q); } c += l; }
+        let head = *q.route.last()?;
+        q.route.extend(self.rail_route(head, goal)?.into_iter().skip(1));
+        q.stop = Self::train_len(&q, self) - 10.0 + n;
+        let mut l = q.stop + 10.0 - n;
+        while l < q.stop + 8.0 && n > 0.0 { let (id, f) = *q.route.last()?; let o = *self.rail_next(id, f).first()?; l += self.seg_len(o.0); q.route.push(o); }
+        let tail = (q.cars.len() as f32 + 1.0) * 20.0 + 10.0;
+        loop { let l = self.seg_len(q.route[0].0); if q.route.len() > 1 && q.s - l > tail { q.s -= l; q.stop -= l; q.route.remove(0); } else { break; } }
+        Some(q)
     }
     fn route_at(&self, t: &Train, mut s: f32) -> Option<([f32; 3], [f32; 3])> {
         let n = t.route.len();
@@ -788,21 +828,10 @@ impl Sim {
                     if t.wait <= 0.0 { self.dock(&mut t); t.cur = (t.cur + 1) % t.sched.len(); t.stop = 0.0; }
                 } else {
                     if t.stop <= 0.0 {
-                        // keep the rails under the tail, then append the new route
-                        let head = *t.route.last().unwrap();
-                        if head.0 == goal { t.lost = false; t.stop = Self::train_len(&t, self) - 1.0; }
-                        else {
-                            match self.rail_route(head, goal) {
-                                Some(r) => {
-                                    t.lost = false;
-                                    t.route.extend(r.into_iter().skip(1));
-                                    let tail = (t.cars.len() as f32 + 1.0) * 20.0 + 10.0;
-                                    loop { let l = self.rail_path(t.route[0].0).map_or(0.0, |p| p.len()); if t.route.len() > 1 && t.s - l > tail { t.s -= l; t.route.remove(0); } else { break; } }
-                                    t.stop = Self::train_len(&t, self) - 1.0;
-                                }
-                                None => { t.lost = true; }
-                            }
-                        }
+                        // forwards if any track allows it, otherwise back the way we came
+                        let f = if t.rev { self.flip(&t) } else { None };
+                        let best = f.and_then(|q| self.plan(&q, goal)).or_else(|| self.plan(&t, goal)).or_else(|| if t.rev { None } else { self.flip(&t).and_then(|q| self.plan(&q, goal)) });
+                        match best { Some(q) => { t = q; t.lost = false; } None => { t.lost = true; } }
                     }
                     if t.stop > 0.0 {
                         let left = t.stop - t.s;
@@ -1131,6 +1160,26 @@ mod tests {
         run(&mut s2, 120.0);
         assert!(count(&s2, pz, "iron_plate") > 0, "train delivered: {:?}", s2.trains[0]);
         assert_eq!(count(&s2, d2, "iron_plate"), 200, "drone delivered");
+    }
+    #[test]
+    fn a_shuttle_backs_up_without_a_loop() {
+        let mut s = sim();
+        s.flags.power_free = true;
+        let rail = b(&s, "rail");
+        let put = |s: &mut Sim, n: &str, z: f32| { let k = b(s, n); s.add(k, [0.0, 0.0, z], 0.0, -1, -1, 1.0) };
+        let (a, pa) = (put(&mut s, "station", 0.0), put(&mut s, "freight", 20.0));
+        let (z, pz) = (put(&mut s, "station", 200.0), put(&mut s, "freight", 220.0));
+        if let Body::Platform { unload, .. } = &mut s.em(pz).unwrap().body { *unload = true; }
+        s.add_path(rail, 0, 0, 0, 0, vec![[0.0, 0.5, 30.0], [0.0, 0.5, 190.0]]);
+        let i = it(&s, "iron_plate");
+        s.insert(pa, i, 1000);
+        let t = s.add_train(a, "Shuttle".into());
+        s.rebuild();
+        { let tr = s.trains.iter_mut().find(|q| q.id == t).unwrap(); tr.cars.push(Car { slots: vec![Slot::default(); 32], item: -1, ..Default::default() }); tr.sched = vec![a, z]; tr.auto = true; }
+        let (mut back, mut home) = (false, false);
+        for _ in 0..1800 { s.tick(0.1); let q = &s.trains[0]; let p = s.train_pose(q, 0).unwrap().0; if (p[2] - 200.0).abs() < 1.0 { back = true; } if back && p[2].abs() < 1.0 { home = true; } }
+        assert!(back && home, "went there and back: {:?}", s.trains[0]);
+        assert!(count(&s, pz, "iron_plate") >= 1000, "delivered {}", count(&s, pz, "iron_plate"));
     }
     #[test]
     fn big_factory_is_cheap() {

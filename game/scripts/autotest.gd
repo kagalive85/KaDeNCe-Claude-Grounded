@@ -207,3 +207,37 @@ func s_ui2() -> void:
 		if DB.builds[b].kind == "machine": var rs := DB.recipes.keys().filter(func(r): return DB.recipes[r].machine == b); G.fac.sim.set_recipe(id, rs[0])
 		G.fac.sim.insert(id, "iron_ore", 40); G.ui.open_building(id); await wait(0.6); await pic("p_" + b); G.ui.close_all(); await frames(2)
 	G.ui.show_pane(PaneMenu.new("pause")); await wait(0.6); await pic("p_menu"); G.ui.close_all(); G.ui.open_choice(); await wait(0.6); await pic("p_choice"); G.ui.close_all(); await frames(2); get_viewport().disable_3d = false
+
+# ---------------------------------------------------------------- long-distance logistics
+func s_net() -> void:
+	G.opts.all = true; for i in ["steel_beam", "steel_pipe", "computer", "iridine_lens", "rubber", "motor", "copper_sheet", "circuit", "aluminium_sheet", "battery_cell", "concrete"]: G.add(i, 200, true)
+	rich(); var f := G.fac; var o := Vector3(-120, 0, 2250); await tp(o); var y: float = G.world.h(o.x, o.z) + 0.3
+	var hub: int = f.add("hub", o + Vector3(0, y - o.y, 60), 0.0); var pw := []
+	for i in 20: var b: int = f.add("burner", Vector3(o.x + 70 + i * 10, y, o.z + 70), 0.0); f.sim.insert(b, "coal", 100); f.wire(hub if i == 0 else pw[-1], b); pw.append(b)
+	# drones
+	var a: int = f.add("droneport", Vector3(o.x - 60, y, o.z), 0.0); var b2: int = f.add("droneport", Vector3(o.x + 60, y, o.z - 60), 0.0); f.wire(hub, a); f.wire(hub, b2)
+	f.sim.set_pair(a, b2); f.sim.insert(a, "iron_plate", 200); f.sim.insert(a, "battery_cell", 40); f.sim.insert(b2, "battery_cell", 40); sim(90); print("   port A ", f.sim.info(a), "   port B ", f.sim.info(b2)); ok(str(f.sim.contents(b2)).contains("iron_plate"), "a drone carries plates across")
+	# trains: two stations, each with a freight platform behind, joined by a real curve of rail
+	var st := []; var fr := []
+	for k in 2:
+		var p := Vector3(o.x - 60 + k * 40, y, o.z - 100 - k * 130); st.append(f.add("station", p, 0.0)); fr.append(f.add("freight", p + Vector3(0, 0, 20), 0.0)); f.wire(hub, st[k]); f.wire(st[k], fr[k]); f.sim.set_tag(st[k], "S%d" % k)
+	var bl = main.builder; bl.pick_build("rail"); await frames(2); bl.cancel()
+	var p0: Vector3 = f.nodes[st[0]].root.position; var p1: Vector3 = f.nodes[st[1]].root.position; await tp((p0 + p1) * 0.5 + Vector3(0, 0, 10))
+	var r1 := await link("rail", p0 + Vector3(0, 0.5, -10), p1 + Vector3(0, 0.5, 30)); ok(r1 > 0, "rail joins both platforms"); if r1 > 0: print("   rail ", f.nodes[r1].pts[0], f.nodes[r1].pts[-1], p0, p1, f.nodes[r1].pts.size(), " points, ", f.path_units(f.nodes[r1].pts))
+	var t: int = f.sim.add_train(st[0], "Runner"); ok(t > 0, "locomotive placed"); f.sim.train_car(t, false)
+	f.sim.insert(fr[0], "iron_plate", 400); f.sim.set_unload(fr[1], true); f.sim.train_set(t, "Runner", PackedInt32Array([st[0], st[1]]), true)
+	for i in 6: sim(20); var q = f.sim.trains()[0]; print("   train v ", snappedf(q.v, 0.1), " cur ", q.cur, " lost ", q.lost, " cars ", q.cars, " at ", q.pose[0].round(), " A ", f.sim.contents(fr[0]), " B ", f.sim.contents(fr[1]))
+	print("   modes ", f.sim.info(fr[0]), f.sim.info(fr[1]))
+	ok(f.sim.contents(fr[1]).size() > 0, "a train delivers plates")
+	# fluids: pump on the lake, pipe, tank
+	var lk := Vector3(260, 0, 1890); await tp(Vector3(lk.x - 175, 0, lk.z)); var e := Vector3.ZERO
+	for i in 60: e = Vector3(lk.x - 168 + i, 0, lk.z); if G.world.h(e.x, e.z) < 33.5: break
+	var pm: int = f.add("pump", Vector3(e.x + 6, 36 - 0.2, e.z), PI / 2.0); var tk: int = f.add("tank", Vector3(e.x - 34, G.world.h(e.x - 34, e.z), e.z), PI / 2.0); f.wire(hub, pm); await tp(Vector3(e.x - 14, 0, e.z + 9))
+	var pi := await link("pipe1", port(pm, true, "pipe"), f.ports(tk, "pipe")[0].pos); ok(pi > 0, "pipe joins pump and tank"); sim(60); print("   pump ", f.sim.info(pm), " tank ", f.sim.info(tk)); ok(float(f.sim.info(tk).get("vol", 0.0)) > 1.0, "water reaches the tank")
+	# conductor, depot, sink
+	var cd: int = f.add("conductor", Vector3(o.x + 20, y, o.z + 20), 0.0); var dp: int = f.add("depot", Vector3(o.x + 40, y, o.z + 20), 0.0); f.wire(hub, cd); f.wire(hub, dp); f.sim.insert(dp, "wire", 100); sim(30); print("   conductor ", f.sim.info(cd), " depot ", f.sim.depot(), " ", f.sim.info(dp))
+	ok(f.sim.depot().size() > 0, "depot stores")
+	# slip tube
+	var t1: int = f.add("tube", Vector3(o.x - 20, y, o.z - 20), 0.0); var t2: int = f.add("tube", Vector3(o.x - 20, y, o.z - 70), PI); f.wire(hub, t1); f.wire(hub, t2); await tp(Vector3(o.x - 10, 0, o.z - 45))
+	var sl := await link("slip", f.nodes[t1].root.position + Vector3(0, 2.7, -2.2), f.nodes[t2].root.position + Vector3(0, 2.7, 2.2)); ok(sl > 0, "slip tube joined"); sim(1); await tp(Vector3(o.x - 20, 0, o.z - 14)); main.use(t1); await wait(4.0); print("   rider at ", G.player.global_position.round(), " of ", f.nodes[t2].root.position.round(), " in tube ", G.player.tube); ok(G.player.global_position.distance_to(f.nodes[t2].root.position) < 14.0, "slip tube carries you")
+	await tp(Vector3(o.x - 95, 0, o.z - 80)); await look(Vector3(o.x - 60, y + 4, o.z - 100)); await wait(1.0); await pic("net")
