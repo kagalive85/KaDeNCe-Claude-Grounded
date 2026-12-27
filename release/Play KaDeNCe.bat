@@ -6,7 +6,9 @@ set "SUM=d8d43cc7640e7aa7e92fd19518c900649f6c3fdf0bfa51e5aa8d6f17f88581ac"
 set "SYS=%SystemRoot%\System32"
 if not exist "KaDeNCe\KaDeNCe.exe" goto build
 if not exist "KaDeNCe\build.txt" goto build
-"%SYS%\findstr.exe" /i /c:"%SUM%" "KaDeNCe\build.txt" >nul && goto play
+set "HAVE="
+set /p HAVE=<"KaDeNCe\build.txt"
+if "%HAVE%"=="%SUM%" goto play
 :build
 echo Putting KaDeNCe together. This happens once and takes a minute.
 if not exist "KaDeNCe.zip.001" goto missing
