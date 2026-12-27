@@ -1,6 +1,7 @@
 extends Node3D
 ## Headless art check: godot --path game res://shot.tscn -- x,z,up,yaw,pitch,day,out [x,z,...]
 func _ready() -> void:
+	var ww := int(OS.get_environment("W")) if OS.get_environment("W") != "" else 960; get_window().mode = Window.MODE_WINDOWED; get_window().size = Vector2i(ww, ww * 9 / 16); get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	DB.load_lib("flora"); DB.load_lib("scans")
 	var w := World.new(); add_child(w); w.setup()
 	var a := OS.get_cmdline_user_args(); var cam := Camera3D.new(); cam.fov = 72; cam.far = 9000; cam.near = 0.1; add_child(cam); cam.make_current(); w.cam = cam
@@ -14,6 +15,7 @@ func _ready() -> void:
 		at.running = false; at.day = float(p[5]); at.cur = {}; at.storm_to = 0.0; at.storm = 0.0
 		var t0 := Time.get_ticks_msec(); var calm := 0
 		at.env.sdfgi_enabled = OS.get_environment("GI") == "1"; w._t = 0.0
+		if OS.get_environment("HQ") == "": at.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; at.env.ssil_enabled = false; at.env.ssr_enabled = false; RenderingServer.directional_shadow_atlas_set_size(1536, true)
 		get_viewport().disable_3d = true
 		while calm < 12 and Time.get_ticks_msec() - t0 < 60000:
 			await get_tree().process_frame; w._t = 0.0; calm = calm + 1 if w.pending <= 0 else 0

@@ -10,8 +10,8 @@ vec4 clouds(vec3 d){
 	if (d.y < 0.015) return vec4(0.0);
 	vec3 L = g_sun; float tr = 1.0; vec3 c = vec3(0.0); float mu = dot(d, L); float hg = 0.6 + 2.2 * pow(max(mu, 0.0), 14.0) + 0.5 * pow(max(mu, 0.0), 2.0);
 	vec3 sunc = g_suncol * (1.0 - g_night); vec3 amb = mix(horizon, zenith, 0.45) * 0.9 + vec3(0.03, 0.045, 0.07) * g_night;
-	for (int i = 0; i < 10; i++){
-		float h = (float(i) + hash12(d.xz * 913.0)) / 10.0; vec2 p = d.xz / (d.y + 0.08) * (1.0 + h * 0.28) * 2.2; float k = dens(p, h);
+	for (int i = 0; i < 12; i++){
+		float h = (float(i) + fract(52.9829 * fract(dot(d.xz * 700.0, vec2(0.0671, 0.00584))))) / 12.0; vec2 p = d.xz / (d.y + 0.08) * (1.0 + h * 0.09) * 2.2; float k = dens(p, h);
 		if (k > 0.01){ float s = dens(p + L.xz * 0.22, h + 0.1) + dens(p + L.xz * 0.6, h + 0.2) * 0.7; float li = exp(-s * 1.9); float a = 1.0 - exp(-k * 0.75); c += tr * a * (sunc * li * hg + amb * (0.45 + 0.6 * h)) * (1.0 - storm * 0.45); tr *= 1.0 - a; if (tr < 0.03) break; }
 	}
 	float f = smoothstep(0.015, 0.16, d.y); return vec4(c, (1.0 - tr)) * f;

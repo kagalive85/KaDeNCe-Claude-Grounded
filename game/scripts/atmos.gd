@@ -21,6 +21,7 @@ var bpm := 96.0
 var rain: GPUParticles3D
 var motes: GPUParticles3D
 var flash := 0.0
+var exposure := 1.0
 # zenith, horizon, haze, fog colour, fog density, volumetric density, cloud cover, gain, aurora, mote colour
 const P := [
 	["0f3a4a", "c98f70", "e8a070", "a88a80", 0.00055, 0.010, 0.44, "fff8f0", 0.0, "ffd8a0"],
@@ -49,10 +50,10 @@ func setup(w: World) -> void:
 	env.ssr_enabled = true; env.ssr_max_steps = 56; env.ssr_fade_in = 0.2; env.ssr_fade_out = 1.6
 	env.sdfgi_enabled = true; env.sdfgi_cascades = 6; env.sdfgi_min_cell_size = 0.35; env.sdfgi_use_occlusion = true; env.sdfgi_bounce_feedback = 0.45; env.sdfgi_energy = 1.0; env.sdfgi_read_sky_light = true
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.0; env.fog_aerial_perspective = 0.35; env.fog_sun_scatter = 0.25; env.fog_height = 60.0; env.fog_height_density = 0.0006
-	env.volumetric_fog_enabled = true; env.volumetric_fog_length = 220.0; env.volumetric_fog_detail_spread = 2.2; env.volumetric_fog_gi_inject = 0.7; env.volumetric_fog_anisotropy = 0.55; env.volumetric_fog_ambient_inject = 0.35; env.volumetric_fog_sky_affect = 0.0
+	env.volumetric_fog_enabled = true; env.volumetric_fog_length = 220.0; env.volumetric_fog_detail_spread = 2.2; env.volumetric_fog_gi_inject = 0.7; env.volumetric_fog_anisotropy = 0.35; env.volumetric_fog_ambient_inject = 0.35; env.volumetric_fog_sky_affect = 0.0
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.08
 	we = WorldEnvironment.new(); we.environment = env
-	cam_attr = CameraAttributesPractical.new(); cam_attr.auto_exposure_enabled = true; cam_attr.auto_exposure_scale = 0.42; cam_attr.auto_exposure_speed = 0.7; cam_attr.auto_exposure_min_sensitivity = 60.0; cam_attr.auto_exposure_max_sensitivity = 520.0
+	cam_attr = CameraAttributesPractical.new(); cam_attr.auto_exposure_enabled = false; cam_attr.auto_exposure_scale = 0.42; cam_attr.auto_exposure_speed = 0.7; cam_attr.auto_exposure_min_sensitivity = 60.0; cam_attr.auto_exposure_max_sensitivity = 520.0
 	we.camera_attributes = cam_attr; add_child(we)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 420.0; sun.directional_shadow_split_1 = 0.05; sun.directional_shadow_split_2 = 0.16; sun.directional_shadow_split_3 = 0.42; sun.directional_shadow_blend_splits = true; sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.6; sun.light_angular_distance = 0.6; sun.light_volumetric_fog_energy = 1.4; add_child(sun)
 	shine = DirectionalLight3D.new(); shine.light_color = Color("7ab0c8"); shine.light_energy = 0.0; shine.shadow_enabled = false; shine.light_volumetric_fog_energy = 0.8; add_child(shine)
@@ -108,10 +109,10 @@ func apply(t: float) -> void:
 	for q in [["zenith", z], ["horizon", h], ["haze", hz]]: var cc: Color = q[1].srgb_to_linear() if false else q[1]; sky_mat.set_shader_parameter(q[0], Vector3(cc.r * cc.r, cc.g * cc.g, cc.b * cc.b) * 1.25)
 	sky_mat.set_shader_parameter("cover", cur.c); sky_mat.set_shader_parameter("aurora", cur.au); sky_mat.set_shader_parameter("storm", storm)
 	var fc: Color = cur.f.lerp(hz, gold * 0.5).lerp(cur.f * 0.13 + Color(0.008, 0.016, 0.03), night).lerp(gr, storm * 0.5)
-	env.fog_light_color = fc; env.fog_density = cur.d * (1.0 + storm * 1.6 + gold * 0.5); env.fog_light_energy = 0.8 + flash * 3.0
-	env.volumetric_fog_density = cur.v * (1.0 + storm + gold * 0.7 + night * 0.5); env.volumetric_fog_albedo = fc.lerp(Color.WHITE, 0.55); env.volumetric_fog_emission = cur.f * 0.012 * night
+	env.fog_light_color = fc; env.fog_density = cur.d * 0.5 * (1.0 + storm * 1.6 + gold * 0.5); env.fog_light_energy = 0.8 + flash * 3.0
+	env.volumetric_fog_density = cur.v * 0.16 * (1.0 + storm + gold * 0.7 + night * 0.5); env.volumetric_fog_albedo = fc.lerp(Color.WHITE, 0.55); env.volumetric_fog_emission = cur.f * 0.012 * night
 	if under > 0.0: env.fog_density = 0.055; env.fog_light_color = Color(0.03, 0.20, 0.22) * (1.0 - night * 0.8)
-	env.ambient_light_energy = lerpf(0.9, 0.75, night)
+	env.ambient_light_energy = lerpf(0.9, 1.1, night); env.tonemap_exposure = exposure * lerpf(lerpf(0.92, 1.12, gold), 2.1, night) * lerpf(1.0, 1.25, storm)
 	flash = move_toward(flash, 0.0, get_process_delta_time() * 4.0)
 	if storm > 0.6 and randf() < 0.0012: flash = 1.0
 	rain.global_position = cp + Vector3(0, 14, 0); rain.emitting = storm > 0.35 and under <= 0.0; rain.amount_ratio = clampf(storm, 0.1, 1.0)
