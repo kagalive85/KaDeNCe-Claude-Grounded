@@ -168,3 +168,5 @@ func quality() -> void:
 	world.foliage_scale = [0.55, 0.8, 1.0, 1.25][q]; world.detail_scale = [0.75, 0.9, 1.05, 1.25][q]; atmos.exposure = s.exposure
 	if player: player.cam.fov = s.fov
 	G.audio.volumes()
+	if OS.get_environment("KDN_FAST") != "":   # development only: cheap frames for software rendering
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = float(OS.get_environment("KDN_FAST")); vp.use_taa = false; e.volumetric_fog_enabled = false; e.sdfgi_enabled = false; e.ssao_enabled = false; e.ssil_enabled = false; e.ssr_enabled = false; atmos.sun.shadow_enabled = OS.get_environment("KDN_SH") != ""; world.foliage_scale = 0.4; world.detail_scale = 0.6

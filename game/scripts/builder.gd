@@ -146,8 +146,8 @@ func _check(pos: Vector3, y: float, flat: bool) -> Dictionary:
 	if not flat:
 		var b := Basis(Vector3.UP, y); var lo := 1e9; var hi := -1e9
 		for q in [Vector3.ZERO, Vector3(-sx, 0, -sz), Vector3(sx, 0, -sz), Vector3(-sx, 0, sz), Vector3(sx, 0, sz)]: var w = pos + b * (q * 0.85); var h := G.world.h(w.x, w.z); lo = minf(lo, h); hi = maxf(hi, h)
-		if sx > 1.2: pos.y = lerpf(lo, hi, 0.75); t.pos = pos
-		if hi - lo > 1.3 + sx * 0.18 and sx > 1.2: t.ok = false; why = "Too steep. Lay a floor first"
+		if sx > 1.2: pos.y = lerpf(lo, hi, 0.9); t.pos = pos
+		if hi - lo > 2.0 + sx * 0.3 and sx > 1.2: t.ok = false; why = "Too steep. Lay a floor first"
 		if G.world.water_level(pos.x, pos.z) > pos.y + 0.6: t.ok = false; why = "Under water"
 	if k == "hub" and G.fac.hub_id() > 0: t.ok = false; why = "One hub is plenty"
 	if k == "plumb" and G.fac.of("plumb").size() > 0: t.ok = false; why = "There is only one Plumb"

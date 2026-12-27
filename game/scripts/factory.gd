@@ -83,10 +83,18 @@ func _make(id: int, b: String, pos: Vector3, yaw: float, paint := "") -> void:
 	var d = DB.builds[b]
 	if d.kind == "light": _lamp(n, b)
 	if d.kind == "relay" and pos.y - G.world.h(pos.x, pos.z) > 0.6: _leg(n, pos)
+	elif d.kind in ["machine", "gen", "container", "sink", "battery", "depot", "station", "hub", "plumb", "conductor", "desk", "bench", "workshop", "drone", "platform", "fplatform", "tank", "geo"]: _plinth(n, b, pos, yaw)
 	if d.kind == "drone": _drone(id, n)
 	if d.kind == "sign": _sign(id)
 	if d.kind == "hub": _hub_dress(n)
 	if d.kind == "slipend": pass
+func _plinth(n: Dictionary, b: String, pos: Vector3, yaw: float) -> void:
+	## Machines set on a slope stand on a poured footing instead of hovering.
+	var d: Dictionary = DB.builds[b]; var sx: float = d.size[0] * 0.5; var sz: float = d.size[1] * 0.5; var ba := Basis(Vector3.UP, yaw); var lo := pos.y
+	for q in [Vector3(-sx, 0, -sz), Vector3(sx, 0, -sz), Vector3(-sx, 0, sz), Vector3(sx, 0, sz)]: var w: Vector3 = pos + ba * q; lo = minf(lo, G.world.h(w.x, w.z))
+	var drop := pos.y - lo
+	if drop < 0.25 or drop > 7.0: return
+	var m := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(sx * 2.0 + 0.3, drop + 0.6, sz * 2.0 + 0.3); m.mesh = bx; m.material_override = DB.mach_mat("conc"); m.position.y = -(drop + 0.6) * 0.5 + 0.02; n.root.add_child(m)
 func _leg(n: Dictionary, pos: Vector3) -> void:
 	var g := G.world.h(pos.x, pos.z); var q := PhysicsRayQueryParameters3D.create(pos + Vector3.DOWN * 0.3, pos + Vector3.DOWN * 60.0, 3); var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit: g = hit.position.y
