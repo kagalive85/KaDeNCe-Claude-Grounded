@@ -1,0 +1,11 @@
+[package]
+name = "kadence_ext"
+version = "1.0.0"
+edition = "2021"
+[lib]
+crate-type = ["cdylib"]
+name = "kadence"
+[dependencies]
+kadence_core = { path = "../core" }
+godot = { version = "0.5.6", features = ["api-4-7", "safeguards-release-disengaged"] }
+serde_json = "1"

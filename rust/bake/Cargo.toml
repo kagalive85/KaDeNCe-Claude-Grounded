@@ -1,0 +1,8 @@
+[package]
+name = "kadence_bake"
+version = "1.0.0"
+edition = "2021"
+[dependencies]
+kadence_core = { path = "../core" }
+rayon = "1"
+png = "0.17"
