@@ -237,7 +237,25 @@ func _refresh(cp: Vector3) -> void:
 			var st: Vector4 = sim.state(id)
 			if st.x != n.st.x: n.st = st; n.mi.set_instance_shader_parameter("st", Vector4(n.phase, 0.0, st.x, st.z))
 	_lampf()
-func _lampf() -> void: pass
+## Work lights: the two dozen nearest running machines spill warm light on the ground after dark.
+const GLOW := {"crucible": "ff7a30", "foundry": "ff7a30", "kiln": "ff8a40", "burner": "ff8a40", "steamer": "ffa050", "collider": "70e0ff", "choir": "8affe0", "attune": "8affe0", "confluence": "8ad0ff", "pile": "90ffd0", "dynamo": "8affe0", "lithograph": "ffd890"}
+var _pool: Array[OmniLight3D] = []
+func _lampf() -> void:
+	var night: float = clampf((G.atmos.night - 0.05) * 1.4, 0.0, 1.0); var want := []
+	if night > 0.0:
+		var cp := G.world.focus
+		for id in near:
+			var n = nodes[id]; var kd: String = DB.builds[n.b].kind
+			if kd in ["machine", "miner", "gen", "geo", "pump", "well", "drone", "station", "platform", "fplatform", "conductor", "mast", "sink", "container", "depot", "desk", "workshop", "battery"]: want.append([n.root.position.distance_squared_to(cp), id])
+		want.sort_custom(func(a, b): return a[0] < b[0])
+	while _pool.size() < mini(want.size(), 24):
+		var l := OmniLight3D.new(); l.omni_attenuation = 1.3; l.light_energy = 0.0; l.light_volumetric_fog_energy = 1.4; l.light_specular = 0.6; add_child(l); _pool.append(l)
+	for i in _pool.size():
+		var l := _pool[i]
+		if i >= want.size(): l.visible = false; continue
+		var n = nodes[want[i][1]]; var d: Dictionary = DB.builds[n.b]; var at: Vector3 = n.root.position + n.root.basis * Vector3(d.size[0] * 0.5 + 0.8, minf(d.size[2] * 0.45, 5.0), d.size[1] * 0.18); var on := 1.0 if n.st.x == 1.0 else 0.25
+		if l.position != at: l.position = at; l.light_energy = 0.0
+		l.visible = true; l.omni_range = 9.0 + maxf(d.size[0], d.size[1]) * 0.55; l.light_color = Color(GLOW.get(n.b, "ffc488")); l.light_energy = lerpf(l.light_energy, 2.6 * night * on, 0.4)
 
 # ---------------------------------------------------------------- trains and drones
 func _trains(dt: float) -> void:

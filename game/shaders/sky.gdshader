@@ -27,7 +27,7 @@ void sky(){
 		// stars, two densities, and a river of dust
 		float nb = 0.0; vec3 st = vec3(0.0);
 		if (g_night > 0.02){
-			vec2 s = vec2(atan(d.z, d.x) * 1.2, d.y * 2.4); for (int i = 0; i < 2; i++){ float S = i == 0 ? 95.0 : 210.0; vec2 g = floor(s * S), f = fract(s * S) - 0.5; vec3 h = hash32(g + float(i) * 91.0); float k = step(0.93, h.x); st += k * smoothstep(0.30 * h.y + 0.04, 0.0, length(f + (h.yz - 0.5) * 0.5)) * mix(vec3(1.0, 0.72, 0.5), vec3(0.6, 0.8, 1.0), h.z) * (0.6 + 0.4 * sin(TIME * (1.0 + h.y * 3.0) + h.x * 90.0)); }
+			vec2 s = vec2(atan(d.z, d.x) * 1.2, d.y * 2.4); for (int i = 0; i < 2; i++){ float S = i == 0 ? 95.0 : 210.0; vec2 g = floor(s * S), f = fract(s * S) - 0.5; vec3 h = hash32(g + float(i) * 91.0); float k = step(0.945, h.x) * (0.22 + 1.5 * pow(h.y, 5.0)); st += k * smoothstep(0.22 * h.y * h.y + 0.05, 0.0, length(f + (h.yz - 0.5) * 0.5)) * mix(vec3(1.0, 0.72, 0.5), vec3(0.6, 0.8, 1.0), h.z) * (0.6 + 0.4 * sin(TIME * (1.0 + h.y * 3.0) + h.x * 90.0)); }
 			float band = exp(-pow(dot(d, normalize(vec3(0.5, 0.45, 0.7))) * 2.6, 2.0)); nb = band * fb(s * 0.33) * 1.3; st *= 1.0 + band * 1.6;
 			c += (st * 1.5 + mix(vec3(0.10, 0.07, 0.17), vec3(0.10, 0.20, 0.22), fb(s * 0.12)) * nb * nb * 0.9) * g_night * smoothstep(0.0, 0.2, up);
 		}

@@ -52,7 +52,21 @@ func title() -> void:
 	titling = true; playing = false; _tt = 0.0; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; title_cam.make_current(); world.cam = title_cam; atmos.running = false; atmos.day = SHOTS[_shot][3]; atmos.storm_to = 0.0; G.ui.title(); G.audio.scene("title")
 func _title_cam(t: float) -> void:
 	var s = SHOTS[_shot]; var p: Vector3 = s[0].lerp(s[1], t); p.y += maxf(world.h(p.x, p.z), world.water_level(p.x, p.z)) if world else 0.0; var l: Vector3 = s[2]; l.y += maxf(world.h(l.x, l.z), 0.0) if world else 0.0; title_cam.global_position = p; title_cam.look_at(l)
+## Holds the frame rate by moving the 3D render scale in coarse steps, measured on the graphics card.
+var _hold_t := 0.0
+var _gpu := 0.0
+var _slow := 0.0
+var res_k := 1.0
+func _hold(dt: float) -> void:
+	var goal := float(G.set_.hold); var vp := get_viewport(); var rid := vp.get_viewport_rid(); if goal <= 0.0 or OS.get_environment("KDN_FAST") != "": return
+	var ms := RenderingServer.viewport_get_measured_render_time_gpu(rid); _hold_t += dt; if ms <= 0.0: return
+	_gpu = lerpf(_gpu, ms, 0.06) if _gpu > 0.0 else ms; var want := 1000.0 / goal; _slow = _slow + dt if _gpu > want * 0.96 else 0.0
+	var k := res_k
+	if _slow > 0.8 and _hold_t > 1.5: k = maxf(0.5 / maxf(G.set_.scale, 0.5), res_k - (0.18 if _gpu > want * 1.35 else 0.09))
+	elif _gpu < want * 0.66 and _hold_t > 7.0: k = minf(1.0, res_k + 0.09)
+	if absf(k - res_k) > 0.01: res_k = k; _hold_t = 0.0; _slow = 0.0; _gpu = 0.0; vp.scaling_3d_scale = G.set_.scale * k
 func _process(dt: float) -> void:
+	_hold(dt)
 	if titling:
 		_tt += dt / 34.0; _title_cam(smoothstep(-0.2, 1.2, _tt))
 		if _tt > 0.96: G.ui.fade(1.0, 1.2)
@@ -162,7 +176,7 @@ func apply_window() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if s.full else DisplayServer.WINDOW_MODE_WINDOWED); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if s.vsync else DisplayServer.VSYNC_DISABLED); Engine.max_fps = int(s.fps)
 func quality() -> void:
 	var s: Dictionary = G.set_; var q := int(s.quality); var vp := get_viewport(); var e := atmos.env
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR2][int(s.fsr)]; vp.scaling_3d_scale = s.scale; vp.use_taa = int(s.fsr) == 0; vp.msaa_3d = Viewport.MSAA_DISABLED; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED; vp.mesh_lod_threshold = [3.0, 2.0, 1.2, 0.8][q]; vp.positional_shadow_atlas_size = [1024, 2048, 4096, 4096][q]
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR2][int(s.fsr)]; res_k = 1.0; RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), int(s.hold) > 0); vp.scaling_3d_scale = s.scale; vp.use_taa = int(s.fsr) == 0; vp.msaa_3d = Viewport.MSAA_DISABLED; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED; vp.mesh_lod_threshold = [3.0, 2.0, 1.2, 0.8][q]; vp.positional_shadow_atlas_size = [1024, 2048, 4096, 4096][q]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096, 8192][q], q < 2); e.sdfgi_enabled = s.gi and q > 0; e.sdfgi_cascades = [4, 4, 5, 6][q]; e.ssil_enabled = q >= 2; e.ssr_enabled = q >= 1; e.ssr_max_steps = [16, 24, 40, 64][q]; e.ssao_enabled = true; e.volumetric_fog_enabled = q > 0 or true
 	RenderingServer.environment_set_volumetric_fog_volume_size([48, 64, 96, 128][q], [48, 64, 96, 128][q]); RenderingServer.environment_set_ssao_quality([0, 1, 2, 3][q], q < 3, 0.5, 2, 50, 300); atmos.sun.directional_shadow_max_distance = [180.0, 260.0, 400.0, 520.0][q]; atmos.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	world.foliage_scale = [0.55, 0.8, 1.0, 1.25][q]; world.detail_scale = [0.75, 0.9, 1.05, 1.25][q]; atmos.exposure = s.exposure

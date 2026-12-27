@@ -8,6 +8,7 @@ var sky_mat: ShaderMaterial
 var cam_attr: CameraAttributesPractical
 var post: ColorRect
 var world: World
+var night := 0.0
 var day := 0.36          # 0 midnight, 0.5 noon
 var day_len := 1800.0
 var running := true
@@ -98,7 +99,7 @@ func apply(t: float) -> void:
 	if cur.is_empty(): cur = m
 	else: for k in m: cur[k] = lerp(cur[k], m[k], t)
 	var a := (day - 0.25) * TAU; var dir := Vector3(cos(a) * 0.92, sin(a), 0.38 + 0.2 * cos(a)).normalized(); var up := dir.y
-	var night := smoothstep(0.06, -0.16, up); var gold := smoothstep(0.42, 0.02, up) * smoothstep(-0.14, 0.03, up)
+	night = smoothstep(0.06, -0.16, up); var gold := smoothstep(0.42, 0.02, up) * smoothstep(-0.14, 0.03, up)
 	var sc := Color(1.0, 0.93, 0.84).lerp(Color(1.0, 0.46, 0.20), gold)
 	RenderingServer.global_shader_parameter_set("g_sun", dir); RenderingServer.global_shader_parameter_set("g_suncol", Vector3(sc.r, sc.g, sc.b) * lerpf(1.0, 0.35, storm)); RenderingServer.global_shader_parameter_set("g_night", night); RenderingServer.global_shader_parameter_set("g_day", day)
 	RenderingServer.global_shader_parameter_set("g_player", cp); RenderingServer.global_shader_parameter_set("g_wet", storm); RenderingServer.global_shader_parameter_set("g_wind", Vector3(0.9, 0.5 + storm * 1.4, 0.45))

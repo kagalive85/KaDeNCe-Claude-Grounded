@@ -46,7 +46,7 @@ var stats := {"built": 0, "walked": 0.0, "crafted": 0, "gathered": 0, "slain": 0
 var slot := "slot1"
 var new_game := true
 var opts := {"passive": false, "pace": 1, "freebuild": false, "nopower": false}
-var set_ := {"quality": 2, "scale": 1.0, "fov": 78.0, "sens": 1.0, "invert": false, "bob": 1.0, "shake": 1.0, "master": 0.85, "music": 0.75, "sfx": 0.9, "voice": 1.0, "amb": 0.8, "subs": true, "ui": 1.0, "fps": 60, "vsync": true, "full": true, "fsr": 1, "gi": true, "auto": 5, "exposure": 1.0, "hud": true, "keys": {}}
+var set_ := {"quality": 2, "scale": 1.0, "fov": 78.0, "sens": 1.0, "invert": false, "bob": 1.0, "shake": 1.0, "master": 0.85, "music": 0.75, "sfx": 0.9, "voice": 1.0, "amb": 0.8, "subs": true, "ui": 1.0, "fps": 60, "vsync": true, "full": true, "fsr": 1, "hold": 45, "gi": true, "auto": 5, "exposure": 1.0, "hud": true, "keys": {}}
 
 const KEYS := {
 	"fwd": [KEY_W, "Walk forward"], "back": [KEY_S, "Walk back"], "left": [KEY_A, "Step left"], "right": [KEY_D, "Step right"], "jump": [KEY_SPACE, "Jump, hold for Updraft"], "sprint": [KEY_SHIFT, "Run"], "crouch": [KEY_CTRL, "Crouch or slide"],
@@ -241,6 +241,7 @@ func load_settings() -> void:
 	var f := FileAccess.get_file_as_string("user://settings.json")
 	var d = JSON.parse_string(f) if f != "" else null
 	if d is Dictionary: for k in d: set_[k] = d[k]
+	else: var hh := DisplayServer.screen_get_size().y; set_.scale = 1.0 if hh <= 1200 else (0.77 if hh <= 1600 else 0.5)   # a first guess by screen
 func save_settings() -> void:
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(set_))

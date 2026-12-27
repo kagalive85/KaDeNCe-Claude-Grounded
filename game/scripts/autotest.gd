@@ -3,7 +3,7 @@ extends Node
 var main: Node
 var out := ""
 var fails := 0
-func run(m: Node) -> void: m.add_child(self); process_mode = PROCESS_MODE_ALWAYS; main = m; out = OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "user://"; _go()
+func run(m: Node) -> void: m.add_child(self); m.get_viewport().disable_3d = OS.get_environment("FLAT") != ""; process_mode = PROCESS_MODE_ALWAYS; main = m; out = OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "user://"; _go()
 func ok(c: bool, t: String) -> void: print(("PASS " if c else "FAIL ") + t); fails += 0 if c else 1
 func wait(s: float) -> void:
 	if DisplayServer.get_name() == "headless": await get_tree().create_timer(s).timeout
@@ -11,7 +11,11 @@ func wait(s: float) -> void:
 func frames(n: int) -> void: for i in n: await get_tree().process_frame
 func pic(n: String) -> void:
 	if DisplayServer.get_name() == "headless": return
+	var flat := OS.get_environment("FLAT") == "2"
+	if flat: get_viewport().disable_3d = false; await frames(3)
+	if DisplayServer.get_name() == "headless": return
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "/" + n + ".jpg", 0.9); print("PIC ", n)
+	if flat: get_viewport().disable_3d = true
 func key(a: String) -> void:
 	var e := InputEventKey.new(); e.physical_keycode = InputMap.action_get_events(a)[0].physical_keycode; e.keycode = e.physical_keycode; e.pressed = true; Input.parse_input_event(e); await frames(2); var r := e.duplicate(); r.pressed = false; Input.parse_input_event(r); await frames(1)
 func _go() -> void:
@@ -21,7 +25,7 @@ func _go() -> void:
 func s_title() -> void: main.title(); await wait(3.0); await pic("title")
 func s_start() -> void:
 	if OS.get_environment("FLAT") != "": get_viewport().disable_3d = true
-	await main.new_game({"passive": true}); ok(main.playing, "new game starts"); await wait(2.0); await pic("spawn"); ok(G.player.is_on_floor(), "standing on the ground at %s" % G.player.global_position)
+	await main.new_game({"passive": true}); ok(main.playing, "new game starts"); await wait(2.0); if OS.get_environment("FLAT") != "2": await pic("spawn"); ok(G.player.is_on_floor(), "standing on the ground at %s" % G.player.global_position)
 func s_ui() -> void:
 	get_viewport().disable_3d = true; G.opts.all = true
 	for i in ["iron_ore", "iron_ingot", "iron_plate", "iron_rod", "wire", "cable", "concrete"]: G.add(i, 200, true)
@@ -106,7 +110,7 @@ func s_line() -> void:
 		ok(G.fac.wire(prev, k), "wire to %s" % G.fac.nodes[k].b)
 		if G.fac.wire_cap(k) > 1: prev = k
 	sim(150); print("   power ", G.fac.sim.power(), " crate ", G.fac.sim.contents(ids[2]), " states ", chain.map(func(q): return G.fac.sim.state(q)), " info ", G.fac.sim.info(ids[1]))
-	ok(G.fac.sim.contents(ids[2]).size() > 0, "iron plates reach the crate"); await tp((port(ids[0], true) + side * 14.0)); await look(G.fac.nodes[ids[0]].root.position + Vector3.UP * 2.0); await wait(1.0); await pic("line")
+	ok(G.fac.sim.contents(ids[2]).size() > 0, "iron plates reach the crate"); await tp((port(ids[0], true) + side * 14.0)); await look(G.fac.nodes[ids[0]].root.position + Vector3.UP * 2.0); await wait(0.5); G.player.yaw += 0.0; await pic("line"); await tp(G.fac.nodes[ids[1]].root.position + side * 26.0 - dir * 30.0); await look(G.fac.nodes[ids[1]].root.position + Vector3.UP * 3.0); await pic("line2")
 # ---------------------------------------------------------------- everything else
 func s_panes() -> void:
 	G.opts.all = true; var x := 0; var o: Vector3 = G.player.global_position
@@ -210,6 +214,7 @@ func s_ui2() -> void:
 
 # ---------------------------------------------------------------- long-distance logistics
 func s_net() -> void:
+	for i in G.inv.size(): G.inv[i] = null
 	G.opts.all = true; for i in ["steel_beam", "steel_pipe", "computer", "iridine_lens", "rubber", "motor", "copper_sheet", "circuit", "aluminium_sheet", "battery_cell", "concrete"]: G.add(i, 200, true)
 	rich(); var f := G.fac; var o := Vector3(-120, 0, 2250); await tp(o); var y: float = G.world.h(o.x, o.z) + 0.3
 	var hub: int = f.add("hub", o + Vector3(0, y - o.y, 60), 0.0); var pw := []
@@ -241,3 +246,14 @@ func s_net() -> void:
 	var t1: int = f.add("tube", Vector3(o.x - 20, y, o.z - 20), 0.0); var t2: int = f.add("tube", Vector3(o.x - 20, y, o.z - 70), PI); f.wire(hub, t1); f.wire(hub, t2); await tp(Vector3(o.x - 10, 0, o.z - 45))
 	var sl := await link("slip", f.nodes[t1].root.position + Vector3(0, 2.7, -2.2), f.nodes[t2].root.position + Vector3(0, 2.7, 2.2)); ok(sl > 0, "slip tube joined"); sim(1); await tp(Vector3(o.x - 20, 0, o.z - 14)); main.use(t1); await wait(4.0); print("   rider at ", G.player.global_position.round(), " of ", f.nodes[t2].root.position.round(), " in tube ", G.player.tube); ok(G.player.global_position.distance_to(f.nodes[t2].root.position) < 14.0, "slip tube carries you")
 	await tp(Vector3(o.x - 95, 0, o.z - 80)); await look(Vector3(o.x - 60, y + 4, o.z - 100)); await wait(1.0); await pic("net")
+
+# ---------------------------------------------------------------- pictures of a saved game
+func s_keep() -> void:
+	G.slot = "shots"; G.save(); for i in G.fac.nodes: var n = G.fac.nodes[i]; if n.b in ["hub", "bore1", "crate", "station", "droneport", "pump", "conductor"]: print("   ", n.b, " ", n.root.position.round())
+func s_views() -> void:
+	## VIEWS="x,z,up,yaw,pitch,day,name;..."  (up is above ground, angles in degrees)
+	main.load_game("shots"); await wait(2.0); G.ui.l_hud.visible = OS.get_environment("HUD") != ""
+	for v in OS.get_environment("VIEWS").split(";"):
+		var a := v.split(","); var p := Vector3(float(a[0]), 0, float(a[1])); p.y = G.world.h(p.x, p.z) + float(a[2]); await tp(p); main.atmos.running = false; main.atmos.day = float(a[5]); main.atmos.cur = {}
+		for i in 40: await get_tree().process_frame; if G.world.pending <= 0 and i > 8: break
+		var c := Camera3D.new(); add_child(c); c.fov = 74; c.far = 9000; c.global_position = p; c.rotation = Vector3(deg_to_rad(float(a[4])), deg_to_rad(float(a[3])), 0); c.make_current(); await pic(a[6]); c.queue_free(); G.player.cam.make_current()
